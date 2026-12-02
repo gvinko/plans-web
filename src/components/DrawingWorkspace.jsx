@@ -871,7 +871,8 @@ function portInfo(item, portId, ppm) {
   const [x, y] = free ? rotatePt(lx, ly, item.rot) : r === 90 ? [-ly, lx] : r === 180 ? [-lx, -ly] : r === 270 ? [ly, -lx] : [lx, ly];
   const dir = DIR_ORDER[(DIR_ORDER.indexOf(def.dir) + r / 90) % 4];
   const [ux, uy] = free ? rotatePt(...DIRS[def.dir], item.rot) : DIRS[dir];
-  return { x: item.cx + x, y: item.cy + y, dir, ux, uy, air: def.air || null, service: def.service || null, joinOnly: !!def.joinOnly, id: def.id };
+  const exactDuctExit = item.type === 'bto' || item.type === 'dbto' || isZoneMotor(item);
+  return { x: item.cx + x, y: item.cy + y, dir, ux, uy, exactDuctExit, air: def.air || null, service: def.service || null, joinOnly: !!def.joinOnly, id: def.id };
 }
 
 function portPosition(item, portId, ppm) {
@@ -974,14 +975,14 @@ function resolveDuct(type, a, b, pa = null, pb = null, isJoin = false) {
   return { type };
 }
 
-function routePoints(a, pa, b, pb) {
+function routePoints(a, b) {
   const STUB = 14;
-  const [ax, ay] = a.ux == null ? DIRS[pa] || [0, 0] : [a.ux, a.uy];
-  const [bx, by] = b.ux == null ? DIRS[pb] || [0, 0] : [b.ux, b.uy];
+  const [ax, ay] = a.exactDuctExit ? [a.ux, a.uy] : DIRS[a.dir];
+  const [bx, by] = b.exactDuctExit ? [b.ux, b.uy] : DIRS[b.dir];
   const as = { x: a.x + ax * STUB, y: a.y + ay * STUB };
   const bs = { x: b.x + bx * STUB, y: b.y + by * STUB };
   let mids;
-  if (pa === 'e' || pa === 'w') {
+  if (a.dir === 'e' || a.dir === 'w') {
     const mx = (as.x + bs.x) / 2;
     mids = [{ x: mx, y: as.y }, { x: mx, y: bs.y }];
   } else {
@@ -2139,7 +2140,7 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
     if (!fromItem || !toItem) return null;
     const a = portInfo(fromItem, conn.from.portId, ppm);
     const b = portInfo(toItem, conn.to.portId, ppm);
-    const pts = simplifyRoute(conn.bends?.length ? orthoRoute(a, conn.bends, b) : routePoints(a, a.dir, b, b.dir));
+    const pts = simplifyRoute(conn.bends?.length ? orthoRoute(a, conn.bends, b) : routePoints(a, b));
     const metres = scale ? pathLength(pts) / ppm : null;
     const size = conn.size || getDuct(conn.type).defaultSize;
     const ends = [
@@ -5490,7 +5491,7 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                         if (!a || !b) return null;
                         const pa = portInfo(a, c.from.portId, ppm);
                         const pb = portInfo(b, c.to.portId, ppm);
-                        const pts = routePoints(pa, pa.dir, pb, pb.dir);
+                        const pts = routePoints(pa, pb);
                         return (
                           <polyline
                             key={c.id}
