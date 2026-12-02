@@ -8,6 +8,7 @@ try {
   await ctx.route('**/*', r=>r.request().url().startsWith(base)?r.continue():r.abort());
   const page = await ctx.newPage(), errors=[];
   page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{window.__testPrintInvoked=false;window.print=()=>{window.__testPrintInvoked=true;};});
   await page.goto(base);
   await page.getByPlaceholder('Customer name').fill('Drawing usability synthetic test');
   await page.getByPlaceholder('Suburb').fill('Test');
@@ -64,6 +65,14 @@ try {
   const labels=await page.locator('svg text').allTextContents(); console.log('Drawing SVG labels:',labels.map(x=>x.trim()).filter(Boolean));
   assert.equal(labels.filter(t=>/250\u00d8$/.test(t.trim())).length,1,'same size only displayed once across snapped zone');
   console.log('PASS: actual zone drag split and saved the duct, retained zone name, and removed duplicate size tags');
+  await page.mouse.move(10,10);
+  await page.getByRole('button',{name:'Export PDF',exact:true}).click();
+  await page.getByRole('button',{name:'Make PDF',exact:true}).click();
+  await page.waitForFunction(()=>window.__testPrintInvoked);
+  const pdf=await page.pdf({printBackground:true,preferCSSPageSize:true});
+  assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
+  assert.ok(pdf.length>5000,'print output should contain the drawing');
+  console.log('PASS: Export PDF opens the print workflow and creates a PDF');
   assert.deepEqual(errors,[]);
   console.log('PASS: saved BTO survives reload; no uncaught application errors');
 } finally { await browser.close(); }
