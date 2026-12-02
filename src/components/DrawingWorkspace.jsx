@@ -19,7 +19,7 @@ import AutoLayoutDialog from '@/components/AutoLayoutDialog';
 import { CLIMATES, DEFAULT_CLIMATE, ROOM_TYPES, ORIENTS, SHADING, CEILINGS, WALLS, GLAZING, calcRoomLoad } from '@/lib/heatLoad';
 import { buildLayout } from '@/lib/autoLayout';
 import { createDxf } from '@/lib/dxf';
-import { DRAWING_INK, ductCornerRadius, roomDraftStyle, zoneAreaStyle } from '@/lib/drawingAppearance';
+import { DRAWING_INK, ductCornerRadius, ductLabelPosition, partPlacementAngle, roomDraftStyle, zoneAreaStyle, zoneAutomaticOffset } from '@/lib/drawingAppearance';
 import { mergeAttachment, splitSegmentAttachment, networkIssues } from '@/lib/ductNetwork';
 import { sheetMetalLayout } from '@/lib/sheetMetalGeometry';
 import { writeSheetMetalDxf } from '@/lib/dxf';
@@ -677,7 +677,11 @@ const SHORTCUTS = [
   ['?', 'Show this list'],
 ];
 // Part colours on the plan: supply green, return red, fittings blue, equipment black.
+const isZoneMotor = (item) => item.type === 'zone' || item.type === 'earclip';
 const ROLE_TONE = { supplyTerm: 'text-green-700', supplyFit: 'text-green-700', returnTerm: 'text-red-700', returnFit: 'text-red-700', fit: 'text-blue-700', unit: 'text-slate-900', none: 'text-slate-900', exhaustTerm: 'text-purple-700', anyTerm: 'text-cyan-700' };
+const PART_TONE = { zone: 'text-violet-700', earclip: 'text-violet-700', motdamper: 'text-violet-700', indoor: 'text-blue-800', outdoor: 'text-orange-700' };
+const partTone = (tool) => PART_TONE[tool.type] || ROLE_TONE[tool.role] || 'text-slate-900';
+
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const snap = (v) => Math.round(v / SNAP) * SNAP;
@@ -866,7 +870,8 @@ function portInfo(item, portId, ppm) {
   const free = (item.rot || 0) % 90 !== 0; // turned to suit a plan that isn't square on the sheet
   const [x, y] = free ? rotatePt(lx, ly, item.rot) : r === 90 ? [-ly, lx] : r === 180 ? [-lx, -ly] : r === 270 ? [ly, -lx] : [lx, ly];
   const dir = DIR_ORDER[(DIR_ORDER.indexOf(def.dir) + r / 90) % 4];
-  return { x: item.cx + x, y: item.cy + y, dir, air: def.air || null, service: def.service || null, joinOnly: !!def.joinOnly, id: def.id };
+  const [ux, uy] = free ? rotatePt(...DIRS[def.dir], item.rot) : DIRS[dir];
+  return { x: item.cx + x, y: item.cy + y, dir, ux, uy, air: def.air || null, service: def.service || null, joinOnly: !!def.joinOnly, id: def.id };
 }
 
 function portPosition(item, portId, ppm) {
@@ -925,8 +930,18 @@ function portSizeMm(item, portId) {
   }
 }
 
-function labelOffset(item, box) {
-  return item.label || (item.type === 'zonearea' ? { dx: 0, dy: 0 } : { dx: 0, dy: box.h / 2 + 7 });
+function zoneName(item, fallback = 'Zone motor') {
+  const zone = item.spec?.zone;
+  return zone && zone !== 'None' ? zone : fallback;
+}
+
+function labelOffset(item, box, fontSize = 9) {
+  if (item.label) return item.label;
+  if (isZoneMotor(item)) {
+    const name = zoneName(item);
+    return zoneAutomaticOffset(item.rot || 0, box, name.length * fontSize * 0.65, fontSize);
+  }
+  return (item.type === 'zonearea' ? { dx: 0, dy: 0 } : { dx: 0, dy: box.h / 2 + 7 });
 }
 
 function sideOf(role) {
@@ -961,8 +976,8 @@ function resolveDuct(type, a, b, pa = null, pb = null, isJoin = false) {
 
 function routePoints(a, pa, b, pb) {
   const STUB = 14;
-  const [ax, ay] = DIRS[pa] || [0, 0];
-  const [bx, by] = DIRS[pb] || [0, 0];
+  const [ax, ay] = a.ux == null ? DIRS[pa] || [0, 0] : [a.ux, a.uy];
+  const [bx, by] = b.ux == null ? DIRS[pb] || [0, 0] : [b.ux, b.uy];
   const as = { x: a.x + ax * STUB, y: a.y + ay * STUB };
   const bs = { x: b.x + bx * STUB, y: b.y + by * STUB };
   let mids;
@@ -1022,38 +1037,6 @@ function longestSeg(pts) {
   }
   if (seg.ang > 90 || seg.ang < -90) seg.ang += 180;
   return seg;
-}
-
-// Middle of the longest stretch of a run that no fitted part (fan, damper...) covers, for its size label.
-// blocks: [{x, y, r}] centre and half-length of each part on the run.
-function clearSeg(pts, blocks) {
-  let best = null;
-  for (let i = 1; i < pts.length; i += 1) {
-    const a = pts[i - 1];
-    const b = pts[i];
-    const len = Math.hypot(b.x - a.x, b.y - a.y);
-    if (!len) continue;
-    const ux = (b.x - a.x) / len;
-    const uy = (b.y - a.y) / len;
-    const cuts = blocks
-      .map((k) => ({ t: (k.x - a.x) * ux + (k.y - a.y) * uy, off: Math.abs(-(k.x - a.x) * uy + (k.y - a.y) * ux), r: k.r }))
-      .filter((k) => k.off < k.r + 1 && k.t > -k.r && k.t < len + k.r)
-      .map((k) => [Math.max(0, k.t - k.r), Math.min(len, k.t + k.r)])
-      .sort((p, q) => p[0] - q[0]);
-    let at = 0;
-    const gaps = [];
-    cuts.forEach(([c0, c1]) => { if (c0 > at) gaps.push([at, c0]); at = Math.max(at, c1); });
-    if (at < len) gaps.push([at, len]);
-    gaps.forEach(([g0, g1]) => {
-      if (!best || g1 - g0 > best.len) {
-        const m = (g0 + g1) / 2;
-        let ang = (Math.atan2(uy, ux) * 180) / Math.PI;
-        if (ang > 90 || ang < -90) ang += 180;
-        best = { len: g1 - g0, x: a.x + ux * m, y: a.y + uy * m, ang };
-      }
-    });
-  }
-  return best || longestSeg(pts);
 }
 
 function pathLength(pts) {
@@ -1719,7 +1702,7 @@ function ComponentList({ onPick, draggable = false, autoFocus = false, compact =
                 className={`w-full flex items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${draggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
               >
                 <span className="size-7 shrink-0 flex items-center justify-center rounded border border-border bg-card">
-                  <HvacSymbol type={t.type} size={20} />
+                  <HvacSymbol type={t.type} size={20} className={partTone(t)} />
                 </span>
                 <span className="truncate">{t.label}</span>
               </button>
@@ -2128,8 +2111,14 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
   const usedPorts = useMemo(() => {
     const set = new Set(joinedPorts);
     connections.forEach((c) => { set.add(portKey(c.from.itemId, c.from.portId)); set.add(portKey(c.to.itemId, c.to.portId)); });
+    sketch.forEach((s) => {
+      if (s.kind !== 'smduct') return;
+      [s.a, s.b].forEach((end) => {
+        if (end?.kind === 'port') set.add(portKey(end.itemId, end.portId));
+      });
+    });
     return set;
-  }, [joinedPorts, connections]);
+  }, [joinedPorts, connections, sketch]);
 
   function groupOf(id, joinList = joins) {
     const seen = new Set([id]);
@@ -2755,7 +2744,7 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
     const v = viewRef.current;
     const cx = at ? at.x : el ? (el.clientWidth / 2 - v.x) / v.z : WORLD_W / 2;
     const cy = at ? at.y : el ? (el.clientHeight / 2 - v.y) / v.z : WORLD_H / 2;
-    const draft = { id: crypto.randomUUID(), type, cx, cy, rot: type === 'zonearea' ? 0 : normDeg(planAngle), spec: defaultSpec(getTool(type)) };
+    const draft = { id: crypto.randomUUID(), type, cx, cy, rot: partPlacementAngle(type, planAngle), spec: defaultSpec(getTool(type)) };
     if (type === 'custom' && preset) Object.assign(draft, { customName: preset.name, customTag: preset.tag || tagFromName(preset.name), customSize: preset.size || '', qty: Number(preset.qty) > 0 ? Number(preset.qty) : 1 });
     if (type === 'zonearea') {
       // Automatically take the next zone that isn't coloured yet.
@@ -2821,7 +2810,7 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
         const qx = p0.x + t * dx;
         const qy = p0.y + t * dy;
         const dist = Math.hypot(zone.cx - qx, zone.cy - qy);
-        if (dist <= w / 2 + 14 && (!best || dist < best.dist)) best = { r, i, qx, qy, dist, horiz: Math.abs(dx) >= Math.abs(dy), len: Math.sqrt(len2) };
+        if (dist <= w / 2 + 14 && (!best || dist < best.dist)) best = { r, i, qx, qy, dist, len: Math.sqrt(len2) };
       }
     });
     if (!best) return false;
@@ -2840,7 +2829,7 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
     const size = r.conn.size || getDuct(r.conn.type).defaultSize;
     const clip = zone.type === 'earclip';
     const zSize = clip ? earOptions('earclip', 'inlet').find((s) => s.includes(`(${size}mm)`)) : ZONE_SIZES.find((s) => s.includes(`(${size}mm)`));
-    const placed = { ...zone, cx: p0.x + ux * along, cy: p0.y + uy * along, rot: best.horiz ? 0 : 90, spec: { ...zone.spec, ...(zSize ? (clip ? { inlet: zSize, outlet: zSize } : { size: zSize }) : {}) } };
+    const placed = { ...zone, cx: p0.x + ux * along, cy: p0.y + uy * along, rot: normDeg(Math.atan2(uy, ux) * 180 / Math.PI), spec: { ...zone.spec, ...(zSize ? (clip ? { inlet: zSize, outlet: zSize } : { size: zSize }) : {}) } };
     const pw = portInfo(placed, 'w', ppm);
     const pe = portInfo(placed, 'e', ppm);
     const up = Math.hypot(pw.x - p0.x, pw.y - p0.y) <= Math.hypot(pe.x - p0.x, pe.y - p0.y) ? 'w' : 'e';
@@ -3593,7 +3582,7 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
     event.stopPropagation();
     if (tagErase) { updateItem(item.id, { hideLabel: true }); return; }
     const p = toWorld(event.clientX, event.clientY);
-    const off = labelOffset(item, itemBox(item, ppm));
+    const off = labelOffset(item, itemBox(item, ppm), ann(2.5, 11));
     beginDrag({ kind: 'label', id: item.id, px: p.x, py: p.y, ox: off.dx, oy: off.dy, sx: event.clientX, sy: event.clientY, moved: false });
     setSelectedId(item.id);
     setSelectedConnId(null);
@@ -3887,7 +3876,9 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
           portDefs(o).forEach((od) => {
             if (od.service || joinedPorts.has(portKey(o.id, od.id))) return;
             const op = portInfo(o, od.id, ppm);
-            if (op.dir !== OPP[mp.dir]) return;
+            if (m.type === 'bto' || o.type === 'bto') {
+              if (mp.ux * op.ux + mp.uy * op.uy > -0.999) return;
+            } else if (op.dir !== OPP[mp.dir]) return;
             const dist = Math.hypot(mp.x - op.x, mp.y - op.y);
             if (dist <= reach && (!best || dist < best.dist)) best = { m, pid: md.id, mp, o, opid: od.id, op, dx: op.x - mp.x, dy: op.y - mp.y, dist };
           });
@@ -4938,6 +4929,53 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
   const annN = Number(printOpts.scale) || 50;
   const tSize = Number(textStyle.size) || 0.7;
   const ann = (paperMm, px) => (scale ? (paperMm * annN / 1000) * ppm : px * Math.min(inv, 2.5)) * tSize;
+  const labelBlocks = items.flatMap((item) => {
+    if (item.type === 'zonearea' || !inView(item)) return [];
+    const box = itemBox(item, ppm);
+    const blocks = [{ x: item.cx, y: item.cy, r: Math.hypot(box.uw, box.uh) / 2 + ann(1, 5) }];
+    if (showLabels && isZoneMotor(item) && !item.hideLabel) {
+      const fs = ann(2.5, 11);
+      const off = labelOffset(item, box, fs);
+      blocks.push({ x: item.cx + off.dx, y: item.cy + off.dy, r: zoneName(item).length * fs * 0.34 + fs / 2 });
+    }
+    return blocks;
+  });
+
+  const zoneIds = new Set(items.filter(isZoneMotor).map((item) => item.id));
+  const connectionTags = runs.map((run) => {
+    const { conn, pts, metres, mismatch } = run;
+    if (!inView(conn) || isService(conn)) return null;
+    const size = conn.size || getDuct(conn.type).defaultSize;
+    const sm = isSheet(conn);
+    const w = isRect(conn) ? Number(conn.w) || 300 : size;
+    const sizeText = isRect(conn) ? `${w}×${Number(conn.h) || 150}` : `${size}Ø`;
+    const status = statusOf(conn);
+    const stamp = `${status === 'remove' ? 'REMOVE ' : status === 'existing' ? 'EX ' : ''}${mismatch.length ? '! ' : ''}${DUCT_PREFIX[conn.type] || ''}${sm ? 'SM ' : ''}${sizeText}`;
+    const atZone = zoneIds.has(conn.from.itemId) || zoneIds.has(conn.to.itemId);
+    const text = (showFab || !atZone) && metres != null ? `${stamp} · ${fmtM(metres)}m` : stamp;
+    const fs = ann(2, 12);
+    const position = ductLabelPosition(pts, labelBlocks, text.length * fs * 0.65 + fs);
+    return { text, fs, position };
+  });
+  const duplicateTags = new Set();
+  if (!showFab) {
+    items.filter(isZoneMotor).forEach((zone) => {
+      const attached = runs.flatMap(({ conn }, index) => (
+        (conn.from.itemId === zone.id || conn.to.itemId === zone.id) && connectionTags[index]?.position
+          ? [index] : []
+      ));
+      if (attached.length !== 2) return;
+      const [a, b] = attached;
+      const first = connectionTags[a];
+      const second = connectionTags[b];
+      const left = runs[a].conn;
+      const right = runs[b].conn;
+      const portAtZone = (conn) => conn.from.itemId === zone.id ? conn.from.portId : conn.to.portId;
+      if (portAtZone(left) === portAtZone(right)) return;
+      if (left.type !== right.type || left.material !== right.material || first.text !== second.text) return;
+      duplicateTags.add(first.position.len >= second.position.len ? b : a);
+    });
+  }
   const selectedMm = selected ? footprintMm(selected) : null;
 
   function printHeader(title) {
@@ -5093,17 +5131,17 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
     }
     if (WALL_TYPES.has(item.type)) {
       const [w, d] = footprintMm(item);
-      return <WallGrillePlan kind={item.type} w={w} d={d} className={ROLE_TONE[getTool(item.type).role] || 'text-slate-900'} />;
+      return <WallGrillePlan kind={item.type} w={w} d={d} className={partTone(getTool(item.type))} />;
     }
     if (EAR[item.type]) {
       const [w, d] = footprintMm(item);
-      return <ExactAirSymbol type={item.type} spec={item.spec || {}} w={w} d={d} zoneColor={zoneColor} className={ROLE_TONE.fit} />;
+      return <ExactAirSymbol type={item.type} spec={item.spec || {}} w={w} d={d} zoneColor={zoneColor} className={partTone(getTool(item.type))} />;
     }
     if (item.type === 'transition') {
       return <TransitionPlan t={transDims(item)} className={ROLE_TONE.fit} />;
     }
     const spigots = item.type === 'saplenum' || item.type === 'raplenum' || item.type === 'ductplate' ? spigotCount(item.spec?.size, 2) : item.type === 'rafilterbox' ? (rfbOutlet(item).rect ? 0 : rfbOutlet(item).n) : undefined;
-    return <HvacSymbol type={item.type} size="100%" stretch={STRETCH.has(item.type)} spigots={spigots} className={ROLE_TONE[getTool(item.type).role] || 'text-slate-900'} />;
+    return <HvacSymbol type={item.type} size="100%" stretch={STRETCH.has(item.type)} spigots={spigots} className={partTone(getTool(item.type))} />;
   }
 
   return (
@@ -5223,7 +5261,10 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
               title={`${label}  ·  ${key}`}
               onClick={() => { setSketchTool(tool); setPendingPort(null); setSketchDraft(null); }}
             >
-              <ApperIcon name={icon} size={15} />
+              <ApperIcon name={icon} size={15} className={sketchTool === tool ? undefined : ({
+                smduct: 'text-blue-700', measure: 'text-violet-700', erase: 'text-rose-700',
+                tlen: 'text-teal-700', tcount: 'text-teal-700', pin: 'text-rose-700',
+              })[tool]} />
               <span className={`text-xs ${tool === 'smduct' ? '' : 'hidden 2xl:inline'}`}>{label}</span>
               <kbd className="hidden md:inline text-[9px] opacity-60">{key}</kbd>
             </Button>
@@ -5319,7 +5360,7 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
               <div className="flex gap-1">
                 {group.items.map((tool) => (
                   <Button key={tool.type} variant="outline" size="sm" title={`Add ${tool.label}`} className="h-auto w-[72px] flex-col gap-0.5 px-1 py-1.5 shrink-0 text-[10px] font-normal leading-tight whitespace-normal" onClick={() => addItem(tool.type)}>
-                    <HvacSymbol type={tool.type} size={22} />
+                    <HvacSymbol type={tool.type} size={22} className={partTone(tool)} />
                     <span className="line-clamp-2 text-center">{tool.label}</span>
                   </Button>
                 ))}
@@ -5568,9 +5609,6 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                     const dw = Math.max(lay.W, 6 * inv);
                     const hw = dw / 2;
                     const dpath = lay.d;
-                    const seg = clearSeg(P, items.filter((it) => it.type !== 'zonearea').map((it) => { const b = itemBox(it, ppm); return { x: it.cx, y: it.cy, r: Math.max(b.w, b.h) / 2 + 4 * inv }; }));
-                    let ang = seg.ang ?? 0;
-                    if (ang > 90 || ang < -90) ang += 180;
                     const lenM = lay.length / ppm;
                     const mat = smMat(s);
                     const edge = sel ? '#2563eb' : mat === 'board' ? '#92400e' : (CASING[s.air] || CASING.supply);
@@ -5728,22 +5766,35 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                             </g>
                           );
                         })}
-                        {seg.x != null && !s.hideTag && (() => {
-                          // Drafting style: just the size, centred in the duct when it fits (like a CAD duct tag).
+                        {!s.hideTag && (() => {
                           const fs = ann(2, 10);
                           const inside = fs <= dw * 0.62 && !pieces.length;
-                          const txt = `${DUCT_PREFIX[s.air] || ''}${mat === 'spiral' ? `${smDims(s).w}Ø` : `${smDims(s).w}×${smDims(s).h}${mat === 'board' ? ' DB' : ''}`}`;
+                          const dims = smDims(s);
+                          const size = `${DUCT_PREFIX[s.air] || ''}${mat === 'spiral' ? `${dims.w}Ø` : `${dims.w}×${dims.h}${mat === 'board' ? ' DB' : ''}`}`;
+                          const text = showFab && scale ? `${size} · ${fmtM(lenM)}m${pieces.length ? ` · ${pieces.length} pcs` : ''}` : size;
+                          const offset = inside ? 0 : hw + fs;
+                          const seg = ductLabelPosition(P, labelBlocks, text.length * fs * 0.65 + fs, -offset)
+                            || (offset ? ductLabelPosition(P, labelBlocks, text.length * fs * 0.65 + fs, offset) : null);
+                          if (!seg) return null;
                           return (
-                            <text x={seg.x} y={seg.y} transform={`rotate(${ang} ${seg.x} ${seg.y})`} dy={inside ? 0 : -(hw + fs * 0.45)} dominantBaseline={inside ? 'central' : 'auto'} textAnchor="middle" fontSize={fs} fontWeight="600" fill={s.tagColor || textStyle.color || edge} stroke={inside ? fillC : '#fff'} strokeWidth={fs * 0.22} paintOrder="stroke" style={{ pointerEvents: tagErase ? 'auto' : 'none', cursor: tagErase ? 'not-allowed' : undefined, letterSpacing: '0.02em' }} onPointerDown={tagErase ? (event) => { event.stopPropagation(); updateSketch(s.id, { hideTag: true }); } : undefined}>
-                              {showFab && scale ? `${txt} · ${fmtM(lenM)}m${pieces.length ? ` · ${pieces.length} pcs` : ''}` : txt}
+                            <text x={seg.x} y={seg.y} transform={`rotate(${seg.ang} ${seg.x} ${seg.y})`} dominantBaseline="central" textAnchor="middle" fontSize={fs} fontWeight="600" fill={s.tagColor || textStyle.color || edge} stroke={inside ? fillC : '#fff'} strokeWidth={fs * 0.22} paintOrder="stroke" style={{ pointerEvents: tagErase ? 'auto' : 'none', cursor: tagErase ? 'not-allowed' : undefined, letterSpacing: '0.02em' }} onPointerDown={tagErase ? (event) => { event.stopPropagation(); updateSketch(s.id, { hideTag: true }); } : undefined}>
+                              {text}
                             </text>
                           );
                         })()}
-                        {seg.x != null && (String(s.ls || '').trim() || String(s.elev || '').trim()) && (
-                          <text x={seg.x} y={seg.y} transform={`rotate(${ang} ${seg.x} ${seg.y})`} dy={hw + ann(2.4, 11)} textAnchor="middle" fontSize={ann(1.8, 9.5)} fontWeight="600" fill={edge} stroke="#fff" strokeWidth={3} paintOrder="stroke" style={{ pointerEvents: 'none' }}>
-                            {[String(s.ls || '').trim() && `${String(s.ls).trim()} L/s`, String(s.elev || '').trim()].filter(Boolean).join(' · ')}
-                          </text>
-                        )}
+                        {(() => {
+                          const ls = String(s.ls || '').trim();
+                          const text = [ls && `${ls} L/s`, String(s.elev || '').trim()].filter(Boolean).join(' · ');
+                          if (!text) return null;
+                          const fs = ann(1.8, 9.5);
+                          const seg = ductLabelPosition(P, labelBlocks, text.length * fs * 0.65 + fs, hw + fs);
+                          if (!seg) return null;
+                          return (
+                            <text x={seg.x} y={seg.y} transform={`rotate(${seg.ang} ${seg.x} ${seg.y})`} dominantBaseline="central" textAnchor="middle" fontSize={fs} fontWeight="600" fill={edge} stroke="#fff" strokeWidth={fs * 0.3} paintOrder="stroke" style={{ pointerEvents: 'none' }}>
+                              {text}
+                            </text>
+                          );
+                        })()}
                         {sketchTool === 'smduct' && !sel && [[P[0], s.a], [P[P.length - 1], s.b]].map(([q, link], i) => (
                           <circle key={i} cx={q.x} cy={q.y} r={4 * k} fill={link ? '#16a34a' : '#fff'} stroke={link ? '#14532d' : '#2563eb'} strokeWidth={1.5} style={{ pointerEvents: 'none' }} />
                         ))}
@@ -5877,7 +5928,7 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                   );
                 })}
 
-                {runs.map(({ conn, a, b, pts, metres, mismatch }) => {
+                {runs.map(({ conn, a, b, pts, metres, mismatch }, runIndex) => {
                   if (!inView(conn)) return null;
                   if (isService(conn)) {
                     const dp = roundedPath(pts, 6);
@@ -5923,15 +5974,7 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                   const d = roundedPath(pts, ductCornerRadius({ width: w, inv, isSheet: sm, scaled: toScale, isFlex: conn.type === 'flex', hasBends: !!conn.bends?.length }));
                   const squareEnds = toScale && sm;
                   const isSelected = selectedConnId === conn.id;
-                  // Stamp size (and length) along the longest straight of the run
-                  let seg = { len: -1, x: 0, y: 0, ang: 0 };
-                  for (let i = 1; i < pts.length; i += 1) {
-                    const len = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-                    if (len > seg.len) seg = { len, x: (pts[i].x + pts[i - 1].x) / 2, y: (pts[i].y + pts[i - 1].y) / 2, ang: (Math.atan2(pts[i].y - pts[i - 1].y, pts[i].x - pts[i - 1].x) * 180) / Math.PI };
-                  }
-                  if (seg.ang > 90 || seg.ang < -90) seg.ang += 180;
-                  const stamp = `${st === 'remove' ? 'REMOVE ' : st === 'existing' ? 'EX ' : ''}${mismatch.length ? '! ' : ''}${DUCT_PREFIX[conn.type] || ''}${sm ? `SM ${isRect(conn) ? `${Number(conn.w) || 300}×${Number(conn.h) || 150}` : `${size}Ø`}` : `${size}Ø`}${metres != null ? ` ${fmtM(metres)}m` : ''}`;
-                  const fs = clamp(w * 0.8, 8, 12);
+                  const { position: seg, text: stamp, fs } = connectionTags[runIndex];
                   return (
                     <g key={conn.id} opacity={st === 'remove' ? 0.7 : 1}>
                       <path
@@ -5962,7 +6005,7 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                       )}
                       <circle cx={a.x} cy={a.y} r={3.5} fill="#ffffff" stroke={casing} strokeWidth={1.5} />
                       <circle cx={b.x} cy={b.y} r={3.5} fill="#ffffff" stroke={casing} strokeWidth={1.5} />
-                      {seg.len > 24 && (
+                      {seg && (!duplicateTags.has(runIndex) || isSelected) && (
                         <text
                           x={seg.x}
                           y={seg.y}
@@ -5995,7 +6038,7 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                 {items.filter((it) => (it.type === 'bto' || it.type === 'dbto') && inView(it)).flatMap((it) => portDefs(it).map((d) => {
                   if (usedPorts.has(portKey(it.id, d.id))) return null;
                   const p = portInfo(it, d.id, ppm);
-                  const [ux, uy] = DIRS[p.dir] || [0, 0];
+                  const { ux, uy } = p;
                   const mm = portSizeMm(it, d.id);
                   const inlet = d.id === 'w';
                   const k = Math.min(inv, 2.5);
@@ -6064,8 +6107,6 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                         width: box.uw,
                         height: box.uh,
                         transform: (item.rot || 0) % 90 ? undefined : `rotate(${item.rot || 0}deg)`,
-                        color: DRAWING_INK,
-                        filter: 'grayscale(1)',
                       }}
                     >
                       {renderSymbol(item, box)}
@@ -6097,14 +6138,14 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                 if (!inView(item) || item.hideLabel) return null;
                 const sub = shortSpec(item);
                 const box = itemBox(item, ppm);
-                const off = labelOffset(item, box);
+                const off = labelOffset(item, box, ann(2.5, 11));
                 const isSel = selectedId === item.id;
                 return (
                   <div
                     key={`${item.id}-tag`}
                     className={`absolute whitespace-nowrap touch-none ${tagErase ? 'cursor-not-allowed hover:line-through' : 'cursor-move'} leading-none font-bold tracking-wide ${isSel ? 'text-primary' : (item.labelColor || textStyle.color) ? '' : 'text-slate-900'}`}
                     title={tagErase ? 'Tap to hide this tag' : 'Drag to move this label'}
-                    style={{ left: item.cx + off.dx, top: item.cy + off.dy, fontSize: scale ? ann(2.5, 9) : 9 * tSize, color: isSel ? undefined : (item.labelColor || textStyle.color || DRAWING_INK), transform: 'translate(-50%, -50%)', textShadow: '0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff' }}
+                    style={{ left: item.cx + off.dx, top: item.cy + off.dy, fontSize: isZoneMotor(item) ? ann(2.5, 11) : scale ? ann(2.5, 9) : 9 * tSize, color: isSel ? undefined : (item.labelColor || textStyle.color || DRAWING_INK), transform: 'translate(-50%, -50%)', textShadow: '0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff' }}
                     onPointerDown={(event) => startLabelDrag(event, item)}
                   >
                     {item.type === 'zonearea' ? (
@@ -6113,11 +6154,10 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                       </span>
                     ) : (
                       <>
-                        {zoneColor(item.spec?.zone) && <span className="inline-block size-2 rounded-full mr-0.5 align-middle" style={{ backgroundColor: '#94a3b8' }} />}
+                        {!isZoneMotor(item) && zoneColor(item.spec?.zone) && <span className="inline-block size-2 rounded-full mr-0.5 align-middle" style={{ backgroundColor: zoneColor(item.spec.zone) }} />}
                         {item.remove ? <span className="text-red-600">RM </span> : item.existing ? <span className="text-slate-500">EX </span> : null}
-                        {tags[item.id]}
-                        {sub && <span className={`font-medium ${(item.labelColor || textStyle.color) ? 'opacity-75' : 'text-slate-600'}`} style={{ fontSize: '0.85em' }}>{` ${sub}`}</span>}
-                        {(item.type === 'zone' || item.type === 'earclip') && zoneColor(item.spec?.zone) && <span className="font-bold" style={{ color: DRAWING_INK }}>{` ${item.spec.zone.replace('Zone ', 'Z')}`}</span>}
+                        {isZoneMotor(item) ? zoneName(item, tags[item.id]) : tags[item.id]}
+                        {!isZoneMotor(item) && sub && <span className={`font-medium ${(item.labelColor || textStyle.color) ? 'opacity-75' : 'text-slate-600'}`} style={{ fontSize: '0.85em' }}>{` ${sub}`}</span>}
                       </>
                     )}
                   </div>
@@ -6136,8 +6176,8 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                     title={d.air ? `${(AIR_NAME[d.air] || d.air).replace(/^./, (c) => c.toUpperCase())} air connection` : 'Duct connection'}
                     className="absolute size-7 flex items-center justify-center touch-none cursor-crosshair"
                     style={{
-                      left: p.x + DIRS[p.dir][0] * 16 * Math.min(inv, 3),
-                      top: p.y + DIRS[p.dir][1] * 16 * Math.min(inv, 3),
+                      left: p.x + p.ux * 16 * Math.min(inv, 3),
+                      top: p.y + p.uy * 16 * Math.min(inv, 3),
                       transform: `translate(-50%, -50%) scale(${Math.min(inv, 3)})`,
                     }}
                     onPointerDown={(event) => startWire(event, item.id, d.id)}
@@ -6461,7 +6501,7 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                       const tool = getTool(t);
                       return (
                         <div key={t} className="flex items-center gap-1">
-                          <span className="inline-flex size-4 shrink-0 items-center justify-center"><HvacSymbol type={t} size={14} /></span>
+                          <span className="inline-flex size-4 shrink-0 items-center justify-center"><HvacSymbol type={t} size={14} className={partTone(getTool(t))} /></span>
                           <span className="truncate">{`${tool?.tag || ''} ${tool?.label || t}`.trim()}</span>
                         </div>
                       );
