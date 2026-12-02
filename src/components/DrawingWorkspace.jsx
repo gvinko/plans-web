@@ -5695,6 +5695,17 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                       vanes.push(`M${c1.x},${c1.y} L${c2.x},${c2.y}`);
                     });
                     const fits = smEndFittings(s, smCtx);
+                    const fs = ann(2, 10);
+                    const inside = fs <= dw * 0.62 && !pieces.length;
+                    const dims = smDims(s);
+                    const size = `${DUCT_PREFIX[s.air] || ''}${mat === 'spiral' ? `${dims.w}Ø` : `${dims.w}×${dims.h}${mat === 'board' ? ' DB' : ''}`}`;
+                    const sizeText = showFab && scale ? `${size} · ${fmtM(lenM)}m${pieces.length ? ` · ${pieces.length} pcs` : ''}` : size;
+                    const sizeWidth = sizeText.length * fs * 0.65 + fs;
+                    const offset = inside ? 0 : hw + fs;
+                    const sizePosition = s.hideTag ? null : ductLabelPosition(P, labelBlocks, sizeWidth, -offset);
+                    const sizeBelow = !s.hideTag && !sizePosition && offset
+                      ? ductLabelPosition(P, labelBlocks, sizeWidth, offset) : null;
+                    const tag = sizePosition || sizeBelow;
                     return (
                       <g key={s.id}>
                         <path role="button" tabIndex={0} aria-label={`Sheet metal run ${smSizeText(s)}`} aria-pressed={sel} onKeyDown={event => selectSketchByKeyboard(event, s)} d={dpath} fill="none" stroke="transparent" strokeWidth={Math.max(22 * inv, dw + 12 * inv)} strokeLinejoin="miter" style={{ pointerEvents: live || 'stroke', cursor: 'move' }} onPointerDown={(event) => startSketchMove(event, s)} onDoubleClick={(event) => { event.stopPropagation(); addSmPoint(s, toWorld(event.clientX, event.clientY)); }} />
@@ -5766,31 +5777,21 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                             </g>
                           );
                         })}
-                        {!s.hideTag && (() => {
-                          const fs = ann(2, 10);
-                          const inside = fs <= dw * 0.62 && !pieces.length;
-                          const dims = smDims(s);
-                          const size = `${DUCT_PREFIX[s.air] || ''}${mat === 'spiral' ? `${dims.w}Ø` : `${dims.w}×${dims.h}${mat === 'board' ? ' DB' : ''}`}`;
-                          const text = showFab && scale ? `${size} · ${fmtM(lenM)}m${pieces.length ? ` · ${pieces.length} pcs` : ''}` : size;
-                          const offset = inside ? 0 : hw + fs;
-                          const seg = ductLabelPosition(P, labelBlocks, text.length * fs * 0.65 + fs, -offset)
-                            || (offset ? ductLabelPosition(P, labelBlocks, text.length * fs * 0.65 + fs, offset) : null);
-                          if (!seg) return null;
-                          return (
-                            <text x={seg.x} y={seg.y} transform={`rotate(${seg.ang} ${seg.x} ${seg.y})`} dominantBaseline="central" textAnchor="middle" fontSize={fs} fontWeight="600" fill={s.tagColor || textStyle.color || edge} stroke={inside ? fillC : '#fff'} strokeWidth={fs * 0.22} paintOrder="stroke" style={{ pointerEvents: tagErase ? 'auto' : 'none', cursor: tagErase ? 'not-allowed' : undefined, letterSpacing: '0.02em' }} onPointerDown={tagErase ? (event) => { event.stopPropagation(); updateSketch(s.id, { hideTag: true }); } : undefined}>
-                              {text}
-                            </text>
-                          );
-                        })()}
+                        {tag && (
+                          <text x={tag.x} y={tag.y} transform={`rotate(${tag.ang} ${tag.x} ${tag.y})`} dominantBaseline="central" textAnchor="middle" fontSize={fs} fontWeight="600" fill={s.tagColor || textStyle.color || edge} stroke={inside ? fillC : '#fff'} strokeWidth={fs * 0.22} paintOrder="stroke" style={{ pointerEvents: tagErase ? 'auto' : 'none', cursor: tagErase ? 'not-allowed' : undefined, letterSpacing: '0.02em' }} onPointerDown={tagErase ? (event) => { event.stopPropagation(); updateSketch(s.id, { hideTag: true }); } : undefined}>
+                            {sizeText}
+                          </text>
+                        )}
                         {(() => {
                           const ls = String(s.ls || '').trim();
                           const text = [ls && `${ls} L/s`, String(s.elev || '').trim()].filter(Boolean).join(' · ');
                           if (!text) return null;
-                          const fs = ann(1.8, 9.5);
-                          const seg = ductLabelPosition(P, labelBlocks, text.length * fs * 0.65 + fs, hw + fs);
+                          const airflowFont = ann(1.8, 9.5);
+                          const airflowOffset = sizeBelow ? offset + fs + airflowFont : hw + airflowFont;
+                          const seg = ductLabelPosition(P, labelBlocks, text.length * airflowFont * 0.65 + airflowFont, airflowOffset);
                           if (!seg) return null;
                           return (
-                            <text x={seg.x} y={seg.y} transform={`rotate(${seg.ang} ${seg.x} ${seg.y})`} dominantBaseline="central" textAnchor="middle" fontSize={fs} fontWeight="600" fill={edge} stroke="#fff" strokeWidth={fs * 0.3} paintOrder="stroke" style={{ pointerEvents: 'none' }}>
+                            <text x={seg.x} y={seg.y} transform={`rotate(${seg.ang} ${seg.x} ${seg.y})`} dominantBaseline="central" textAnchor="middle" fontSize={airflowFont} fontWeight="600" fill={edge} stroke="#fff" strokeWidth={airflowFont * 0.3} paintOrder="stroke" style={{ pointerEvents: 'none' }}>
                               {text}
                             </text>
                           );
