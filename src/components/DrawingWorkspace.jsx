@@ -19,7 +19,7 @@ import AutoLayoutDialog from '@/components/AutoLayoutDialog';
 import { CLIMATES, DEFAULT_CLIMATE, ROOM_TYPES, ORIENTS, SHADING, CEILINGS, WALLS, GLAZING, calcRoomLoad } from '@/lib/heatLoad';
 import { buildLayout } from '@/lib/autoLayout';
 import { createDxf } from '@/lib/dxf';
-import { DRAWING_INK, ductCornerRadius, ductLabelPosition, partPlacementAngle, roomDraftStyle, zoneAreaStyle, zoneAutomaticOffset } from '@/lib/drawingAppearance';
+import { DRAWING_INK, ductCornerRadius, ductLabelPosition, partPlacementAngle, placeConnectionTag, roomDraftStyle, zoneAreaStyle, zoneAutomaticOffset } from '@/lib/drawingAppearance';
 import { mergeAttachment, splitSegmentAttachment, networkIssues } from '@/lib/ductNetwork';
 import { sheetMetalLayout } from '@/lib/sheetMetalGeometry';
 import { writeSheetMetalDxf } from '@/lib/dxf';
@@ -4955,8 +4955,10 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
     const atZone = zoneIds.has(conn.from.itemId) || zoneIds.has(conn.to.itemId);
     const text = (showFab || !atZone) && metres != null ? `${stamp} · ${fmtM(metres)}m` : stamp;
     const fs = ann(2, 12);
-    const position = ductLabelPosition(pts, labelBlocks, text.length * fs * 0.65 + fs);
-    return { text, fs, position };
+    const trueW = (w / 1000) * ppm;
+    const ductWidth = scale ? Math.max(2, trueW) : clamp(trueW, 5, 60);
+    const tag = placeConnectionTag(pts, labelBlocks, text, stamp, fs, ductWidth, showFab);
+    return { ...tag, fs };
   });
   const duplicateTags = new Set();
   if (!showFab) {

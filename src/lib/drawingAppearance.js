@@ -73,3 +73,18 @@ export function ductLabelPosition(pts, blocks, minLength, offset = 0) {
   }
   return best;
 }
+
+// Keep essential size/status visible on short or crowded runs without putting
+// the text over a fitting. Try the centre first, then the clear outer lanes.
+export function placeConnectionTag(pts, blocks, text, compactText, fontSize, ductWidth, detailed = false) {
+  const width = (label) => label.length * fontSize * 0.65 + fontSize;
+  const outer = ductWidth / 2 + fontSize;
+  const labels = detailed
+    ? [[text, 0], [text, -outer], [text, outer], [compactText, 0], [compactText, -outer], [compactText, outer]]
+    : [[text, 0], [compactText, 0], [compactText, -outer], [compactText, outer]];
+  for (const [label, offset] of labels) {
+    const position = ductLabelPosition(pts, blocks, width(label), offset);
+    if (position) return { text: label, position };
+  }
+  return { text: compactText, position: null };
+}
