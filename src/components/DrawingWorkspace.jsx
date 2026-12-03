@@ -4294,7 +4294,7 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
-    toast.success('DXF exported', { description: 'Millimetres, one layer per kind (walls, sheet metal, flex, equipment, text).' });
+    toast.success('DXF exported', { position: 'bottom-right', description: 'Millimetres, one layer per kind (walls, sheet metal, flex, equipment, text).' });
   }
 
   // Cap / uncap the open ends of a run.
