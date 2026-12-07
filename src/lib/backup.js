@@ -5,6 +5,7 @@ import Dexie from 'dexie';
 const loadZip = () => import('jszip').then((m) => m.default);
 import { db } from '@/services/localDb';
 import { planRestore } from '@/lib/restorePlan';
+import { BACKUP_LIMITS, inspectBackupArchive, readBackupEntry, sameAttachment } from '@/lib/backupLimits';
 
 const LAST_KEY = 'ductplanner-last-backup';
 const FOLDER_DB = 'ductplanner-settings';
@@ -152,18 +153,30 @@ export async function autoBackupIfDue() {
 }
 
 export async function restoreBackup(file) {
+  const entries = await inspectBackupArchive(file);
   const JSZip = await loadZip();
   const z = await JSZip.loadAsync(await file.arrayBuffer());
-  const entry = z.file('backup.json');
-  if (!entry) throw new Error('This zip is not a Ductplanner backup (no backup.json inside).');
-  const manifest = JSON.parse(await entry.async('string'));
-  if (manifest.app !== 'Ductplanner' || manifest.format !== 1 || !Array.isArray(manifest.projects) || !Array.isArray(manifest.pages) || !Array.isArray(manifest.files)) throw new Error('This zip is not a Ductplanner backup.');
+  if (Object.keys(z.files).some((name) => !entries.has(name))) throw new Error('Invalid backup archive entries.');
+  const manifestFile = await readBackupEntry(z.file('backup.json'), entries.get('backup.json'));
+  const manifest = JSON.parse(await manifestFile.text());
+  if (manifest?.app !== 'Ductplanner' || manifest.format !== 1 || !Array.isArray(manifest.projects) || !Array.isArray(manifest.pages) || !Array.isArray(manifest.files)) throw new Error('This zip is not a Ductplanner backup.');
+  if (manifest.projects.length + manifest.pages.length + manifest.files.length > BACKUP_LIMITS.entries) throw new Error('Backup has too many records.');
+  for (const rows of [manifest.projects, manifest.pages]) {
+    const ids = new Set();
+    for (const row of rows) {
+      if (!Number.isSafeInteger(row?.Id) || row.Id < 1 || ids.has(row.Id)) throw new Error('Invalid or duplicate backup drawing ID.');
+      ids.add(row.Id);
+    }
+  }
+  const keys = new Set();
   const fileRows = [];
-  for (const f of manifest.files || []) {
-    const zf = z.file(f.path || `files/${f.key}`);
-    if (!zf) throw new Error('Backup is missing attachment: ' + f.name);
-    const buf = await zf.async('arraybuffer');
-    fileRows.push({ key: f.key, name: f.name, type: f.type, size: f.size, addedOn: f.addedOn, blob: new Blob([buf], { type: f.type || 'image/jpeg' }) });
+  for (const f of manifest.files) {
+    if (typeof f?.key !== 'string' || !f.key || f.key.includes('/') || keys.has(f.key)) throw new Error('Invalid or duplicate backup attachment key.');
+    keys.add(f.key);
+    const path = 'files/' + f.key;
+    if (f.path && f.path !== path) throw new Error('Invalid backup attachment path.');
+    const blob = await readBackupEntry(z.file(path), entries.get(path), f.type || 'image/jpeg');
+    fileRows.push({ key: f.key, name: f.name, type: f.type, size: blob.size, addedOn: f.addedOn, blob });
   }
   let summary;
   await db.transaction('rw', db.projects, db.plan_pages, db.files, async () => {
@@ -176,10 +189,7 @@ export async function restoreBackup(file) {
       const existing = await db.files.get(row.key);
       if (existing) {
         // Refuse ambiguous keys rather than attach the wrong image to either drawing.
-        const same = await Dexie.waitFor(Promise.all([existing.blob.arrayBuffer(), row.blob.arrayBuffer()]).then(([a, b]) => {
-          const x = new Uint8Array(a), y = new Uint8Array(b);
-          return x.length === y.length && x.every((v, i) => v === y[i]);
-        }));
+        const same = await Dexie.waitFor(sameAttachment(existing.blob, row.blob));
         if (!same) throw new Error('Conflicting backup attachment: ' + row.name);
         continue;
       }

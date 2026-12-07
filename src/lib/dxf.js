@@ -8,6 +8,7 @@ const LAYER_COLOURS = {
   ROOMS: 8,
   'DUCT-SM': 3,
   'DUCT-SM-CL': 9,
+  'DUCT-SM-FIT': 3,
   'DUCT-FLEX': 5,
   SERVICES: 30,
   EQUIP: 4,
@@ -102,4 +103,14 @@ export function writeSheetMetalDxf(dxf, points, layout, { shop = false, sheetLen
       dxf.arc('DUCT-SM', b.c, Math.hypot(from.x - b.c.x, from.y - b.c.y), from, to, b.sweep);
     }
   }
+}
+
+// Match the drawing's inferred shoe in the coordinate system of the caller.
+export function branchShoePoints(at, direction, halfWidth, length, extraWidth) {
+  const normal = { x: -direction.y, y: direction.x };
+  const flare = halfWidth + extraWidth;
+  return [[0, flare], [0, -flare], [length, -halfWidth], [length, halfWidth]].map(([along, across]) => ({
+    x: at.x + direction.x * along + normal.x * across,
+    y: at.y + direction.y * along + normal.y * across,
+  }));
 }
