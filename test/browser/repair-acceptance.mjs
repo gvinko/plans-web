@@ -93,6 +93,8 @@ try {
   const dxf = await job;
   const { readFile } = await import('node:fs/promises');
   const text = await readFile(await dxf.path(),'utf8');
+  assert.match(text, /TR1 [^\n]+ -> [^\n]+/);
+  assert.doesNotMatch(text, /[^\x00-\x7F]/);
   assert.equal((text.match(/\nLINE\n8\nDUCT-SM-FIT\n/g)||[]).length,4);
 
   for (const [action, variant] of [['Make PDF','drafting'],['Customer plan','soft']]) {
@@ -100,6 +102,11 @@ try {
     await page.getByRole('button',{name:'Export PDF',exact:true}).click();
     await page.getByRole('button',{name:action,exact:true}).click();
     await page.waitForFunction((n) => window.printCount > n,before);
+    if (action === 'Customer plan') {
+      await page.emulateMedia({ media: 'print' });
+      await page.getByText('No new equipment, outlets or zones are listed for this drawing.', { exact: true }).waitFor();
+      await page.emulateMedia({ media: 'screen' });
+    }
     assert.equal(await page.locator('[aria-pressed="true"][aria-label^="Sheet metal run"]').count(),0);
     const symbol=page.locator('[data-fitting-icon="'+variant+'-reducer"]');
     await symbol.evaluate(node => node.decode());
