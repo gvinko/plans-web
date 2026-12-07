@@ -5071,7 +5071,7 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
     return (
       <div className="mb-2">
         <div className="font-bold uppercase tracking-wider text-[10px] border-b-2 border-black pb-1 mb-1">Your system</div>
-        {rows.length === 0 && <p>Nothing drawn yet.</p>}
+        {rows.length === 0 && <p>No new equipment, outlets or zones are listed for this drawing.</p>}
         {rows.map(([k, v], i) => (
           <div key={i} className="flex gap-2 border-b border-gray-300 py-0.5 text-[10px]">
             <span className="w-24 shrink-0 text-gray-700">{k}</span>
