@@ -15,6 +15,21 @@ try {
   await page.getByRole('button',{name:'New project',exact:true}).click();
   await page.getByRole('button',{name:/^Drawing usability synthetic test/}).click();
   await page.getByRole('button',{name:'Save drawing',exact:true}).waitFor();
+  const plenum = page.getByRole('button', { name: 'S/A Plenum', exact: true }).first();
+  const thumbnail = plenum.locator('[data-editor-fitting="plenum-2"]');
+  assert.ok(await thumbnail.evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }));
+  await plenum.click();
+  const size = page.locator('aside select').filter({
+    has: page.getByRole('option', { name: '3 x 14" (350mm)', exact: true }),
+  });
+  await size.selectOption('3 x 14" (350mm)');
+  const selectedIcon = page.locator('img[width="32"][data-editor-fitting="plenum-3"]');
+  assert.ok(await selectedIcon.evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }));
+  await size.selectOption('2 x 14" (350mm)');
+  await page.locator('img[width="32"][data-editor-fitting="plenum-2"]').waitFor();
+  await size.selectOption('1 x 14" (350mm)');
+  assert.equal(await page.locator('img[width="32"][data-editor-fitting^="plenum"]').count(), 0);
+  console.log('PASS: plenum picker and selection show the correct photo-based variants');
   await page.getByRole('button',{name:'BTO',exact:true}).first().click();
   await page.getByRole('button',{name:'Save drawing',exact:true}).click();
   const readDrawing=()=>page.evaluate(async()=>{
@@ -27,8 +42,8 @@ try {
   for(let i=0;i<20;i++){ drawing=await readDrawing(); if(drawing) break; await page.waitForTimeout(250); }
   assert.ok(drawing,'new BTO saved');
   assert.equal(drawing.items.find(i=>i.type==='bto').rot,180);
-  const symbol=page.getByRole('button',{name:'BTO',exact:true}).first().locator('svg');
-  assert.match(await symbol.getAttribute('class'),/text-blue-700/);
+  const symbol=page.getByRole('button',{name:'BTO',exact:true}).first().locator('[data-editor-fitting="bto"]');
+  assert.ok(await symbol.evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }));
   console.log('PASS: new BTO uses 180 degrees and coloured catalogue icon; saved successfully');
   await page.reload();
   await page.getByRole('button',{name:/^Drawing usability synthetic test/}).click();
