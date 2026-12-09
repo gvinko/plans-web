@@ -34,6 +34,13 @@ test('DXF radius exports 3 exact ARC entities with consistent radii and 90° swe
     assert.ok(!text.includes('DUCT-SM-JOINT'));
   }
 });
+test('R12 DXF escapes non-ASCII label text and uses readable fitting and diameter notation', () => {
+  const dxf = createDxf();
+  dxf.text('TEXT', 0, 0, 120, 'Entrée\n600×300→Ø250');
+  const result = dxf.toString();
+  assert.ok(result.includes('Entr\\U+00E9e 600x300 -> %%c250'));
+  assert.doesNotMatch(result, /[^\x00-\x7F]/);
+});
 test('SHOP DXF emits joints while DESIGN does not; square bends have no arc',()=>{
   const d=createDxf();writeSheetMetalDxf(d,pts,layout(pts,400,'square'),{shop:true,sheetLen:2400});const text=d.toString();
   assert.equal((text.match(/\nARC\n/g)||[]).length,0);
