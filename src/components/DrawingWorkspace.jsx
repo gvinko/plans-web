@@ -3,6 +3,7 @@ import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import ApperIcon from '@/components/ApperIcon';
 import HvacSymbol from '@/components/HvacSymbol';
+import EditorFittingIcon from '@/components/EditorFittingIcon';
 import { ECHO_LOGO } from '@/assets/echoLogo';
 import { IndoorUnitPlan, OutdoorUnitPlan, FanSectionPlan, CoilSectionPlan } from '@/components/UnitSymbol';
 import { Button } from '@/components/ui/button';
@@ -1623,6 +1624,30 @@ function StatusPicker({ value, onChange, noun }) {
   );
 }
 
+const PART_PREVIEW = {
+  bto: 'bto',
+  dbto: 'dbto',
+  reducer: 'reducer',
+  transition: 'reducer',
+  wallgrille: 'grille',
+  zone: 'damper',
+};
+
+function PartPreviewIcon({ tool, item, size }) {
+  let fitting = PART_PREVIEW[tool.type];
+  const spigots = tool.type === 'saplenum' ? spigotCount(item?.spec?.size, 2) : undefined;
+  if (spigots === 2 || spigots === 3) fitting = `plenum-${spigots}`;
+  if (tool.type === 'supply' && item?.spec?.variant === 'Polytech Round') fitting = 'diffuser';
+
+  return (
+    <EditorFittingIcon
+      fitting={fitting}
+      size={size}
+      fallback={<HvacSymbol type={tool.type} size={size - 4} spigots={spigots} className={partTone(tool)} />}
+    />
+  );
+}
+
 function ComponentList({ onPick, draggable = false, autoFocus = false, compact = false, myParts = [], onRemoveMyPart }) {
   const [q, setQ] = useState('');
   const query = q.trim().toLowerCase();
@@ -1674,7 +1699,7 @@ function ComponentList({ onPick, draggable = false, autoFocus = false, compact =
                 className={`w-full flex items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${draggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
               >
                 <span className="size-7 shrink-0 flex items-center justify-center rounded border border-border bg-card">
-                  <HvacSymbol type={t.type} size={20} className={partTone(t)} />
+                  <PartPreviewIcon tool={t} size={24} />
                 </span>
                 <span className="truncate">{t.label}</span>
               </button>
@@ -5345,7 +5370,7 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
               <div className="flex gap-1">
                 {group.items.map((tool) => (
                   <Button key={tool.type} variant="outline" size="sm" title={`Add ${tool.label}`} className="h-auto w-[72px] flex-col gap-0.5 px-1 py-1.5 shrink-0 text-[10px] font-normal leading-tight whitespace-normal" onClick={() => addItem(tool.type)}>
-                    <HvacSymbol type={tool.type} size={22} className={partTone(tool)} />
+                    <PartPreviewIcon tool={tool} size={24} />
                     <span className="line-clamp-2 text-center">{tool.label}</span>
                   </Button>
                 ))}
@@ -6590,16 +6615,19 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
           </div>
           {rightTab === 'selection' && selected && selectedTool && (
             <div className="space-y-3">
-              <div>
-                <div className="text-sm font-semibold">{tags[selected.id]}</div>
-                <div className="text-xs text-muted-foreground">
-                  {selected.type === 'indoor' && selected.spec?.model && selected.spec.model !== CHOOSE_MODEL
-                    ? selected.spec.model
-                    : selected.type === 'outdoor' && (selected.outdoorModel || selected.suits)
-                      ? `${selectedTool.label} · ${selected.outdoorModel || `to suit ${selected.suits}`}`
-                      : FAN_TYPES.has(selected.type) && (selected.fanModel || '').trim()
-                        ? `${selectedTool.label} · ${selected.fanModel.trim()}${(selected.fanSupplier || '').trim() ? ` · ${selected.fanSupplier.trim()}` : ''}`
-                        : selectedTool.label}
+              <div className="flex items-center gap-2">
+                <PartPreviewIcon tool={selectedTool} item={selected} size={32} />
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold">{tags[selected.id]}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {selected.type === 'indoor' && selected.spec?.model && selected.spec.model !== CHOOSE_MODEL
+                      ? selected.spec.model
+                      : selected.type === 'outdoor' && (selected.outdoorModel || selected.suits)
+                        ? `${selectedTool.label} · ${selected.outdoorModel || `to suit ${selected.suits}`}`
+                        : FAN_TYPES.has(selected.type) && (selected.fanModel || '').trim()
+                          ? `${selectedTool.label} · ${selected.fanModel.trim()}${(selected.fanSupplier || '').trim() ? ` · ${selected.fanSupplier.trim()}` : ''}`
+                          : selectedTool.label}
+                  </div>
                 </div>
               </div>
               {selected.type === 'earbig' && <p className="text-[11px] leading-snug text-muted-foreground">Three outlet faces: each takes one large outlet (14" or 16") or a pair up to 12". So 6 x 12" or 3 x 16" at most.</p>}
@@ -6968,8 +6996,11 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                     key={id}
                     type="button"
                     onClick={() => updateSelectedConnection(id === 'sheet' ? { material: 'sheet', shape: selectedConn.shape || 'rect', w: selectedConn.w || 300, h: selectedConn.h || 150 } : { material: undefined })}
-                    className={`rounded-md border px-2 py-1.5 text-[11px] font-medium ${(selectedConn.material === 'sheet') === (id === 'sheet') ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'}`}
+                    className={`flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-medium ${(selectedConn.material === 'sheet') === (id === 'sheet') ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'}`}
                   >
+                    {(id === 'flex' || selectedConn.shape !== 'round') && (
+                      <EditorFittingIcon fitting={id === 'flex' ? 'flex' : 'straight'} size={24} />
+                    )}
                     {label}
                   </button>
                 ))}
@@ -7233,7 +7264,10 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                     )}
                     <div className="grid grid-cols-3 gap-2">
                       <label className="flex flex-col gap-1 text-xs">
-                        <span className="text-muted-foreground">Bends</span>
+                        <span className="flex items-center gap-1 text-muted-foreground">
+                          {smMat(s) !== 'spiral' && <EditorFittingIcon fitting={smIsRadius(s) ? 'radius-elbow' : 'square-elbow'} size={24} />}
+                          Bends
+                        </span>
                         <select value={smIsRadius(s) ? 'radius' : 'square'} onChange={(event) => updateSketch(s.id, { bend: event.target.value, vanes: '' })} className="h-9 rounded-md border border-input bg-background px-2 text-sm">
                           <option value="square">Square</option>
                           <option value="radius">Radius</option>
