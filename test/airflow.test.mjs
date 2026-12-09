@@ -109,3 +109,56 @@ test('room airflow is scaled so the rooms add up to what the units move', () => 
   assert.equal(unitScale(0, 10, 50), 1);
   assert.equal(unitScale(700, 0, 50), 1);
 });
+
+function outside(branchFlows, { supply = 1000, returned = 800, overrides = [] } = {}) {
+  const units = [{ id: 'u', type: 'indoor' }, sup('s', supply), { id: 'r', type: 'return', airflow: returned }];
+  const items = [...units, ...branchFlows.map((airflow, i) => ({ id: 'o' + i, type: 'roofcowl', airflow }))];
+  const sketch = [run('S', port('u'), port('s')), run('R', port('u'), port('r')), run('O', port('u'), null),
+    ...branchFlows.map((_, i) => ({ ...run('O' + i, { kind: 'side', id: 'O' }, port('o' + i)), air: 'oa', ls: overrides[i] }))];
+  return networkAirflow({ sketch, items }, { roleOf });
+}
+
+test('two unknown branches stay unresolved and never each receive the full balance', () => {
+  const result = outside([undefined, undefined]);
+  for (const id of ['O', 'O0', 'O1']) assert.equal(result.runs.get(id).lps, null);
+  assert.equal(result.allocationIssues[0].code, 'unresolved-flow');
+  assert.equal(result.runs.get('S').lps, 1000);
+  assert.equal(result.runs.get('R').lps, 800);
+});
+
+test('known branches and one residual conserve flow, including a typed branch run', () => {
+  for (const result of [outside([75, undefined]), outside([undefined, undefined], { overrides: [75] }), outside([75, 125])]) {
+    assert.deepEqual(['O', 'O0', 'O1'].map((id) => result.runs.get(id).lps), [200, 75, 125]);
+    assert.deepEqual(result.allocationIssues, []);
+  }
+});
+
+test('entered zero and finite decimal design values retain their meaning', () => {
+  const zero = outside([0, undefined]);
+  assert.equal(zero.runs.get('O0').lps, 0);
+  assert.equal(zero.runs.get('O1').lps, 200);
+  assert.deepEqual(outside([undefined, undefined], { returned: 1000 }).allocationIssues, []);
+  const decimal = outside([75.25, 124.75]);
+  assert.equal(decimal.runs.get('O').lps, 200);
+  assert.equal(decimal.runs.get('O0').lps, 75.25);
+});
+
+test('outside-air checks flag excess, shortage and invalid or contradictory flow without publishing a derived rate', () => {
+  for (const [result, code] of [
+    [outside([125, 100]), 'excess-flow'],
+    [outside([75, 100]), 'insufficient-flow'],
+    [outside([Infinity, undefined]), 'invalid-flow'],
+    [outside([-10, undefined]), 'invalid-flow'],
+    [outside([75, undefined], { overrides: [85] }), 'invalid-flow'],
+    [outside([undefined], { returned: -1 }), 'unresolved-balance'],
+  ]) {
+    assert.ok(result.allocationIssues.some((issue) => issue.code === code));
+    assert.equal(result.runs.get('O').lps, null);
+  }
+});
+
+test('reversed supply and return do not manufacture an outside-air result', () => {
+  const result = outside([undefined], { supply: 750, returned: 800 });
+  assert.equal(result.runs.get('O').lps, null);
+  assert.equal(result.allocationIssues[0].code, 'reversed-balance');
+});
