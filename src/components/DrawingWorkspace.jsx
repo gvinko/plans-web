@@ -3,6 +3,7 @@ import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import ApperIcon from '@/components/ApperIcon';
 import HvacSymbol from '@/components/HvacSymbol';
+import EditorFittingIcon from '@/components/EditorFittingIcon';
 import { ECHO_LOGO } from '@/assets/echoLogo';
 import { IndoorUnitPlan, OutdoorUnitPlan, FanSectionPlan, CoilSectionPlan } from '@/components/UnitSymbol';
 import { Button } from '@/components/ui/button';
@@ -22,9 +23,11 @@ import { createDxf } from '@/lib/dxf';
 import { DRAWING_INK, ductCornerRadius, ductLabelPosition, partPlacementAngle, placeConnectionTag, roomDraftStyle, zoneAreaStyle, zoneAutomaticOffset } from '@/lib/drawingAppearance';
 import { mergeAttachment, splitSegmentAttachment, networkIssues } from '@/lib/ductNetwork';
 import { sheetMetalLayout } from '@/lib/sheetMetalGeometry';
-import { writeSheetMetalDxf } from '@/lib/dxf';
+import { writeSheetMetalDxf, branchShoePoints } from '@/lib/dxf';
 import { elbowJointStrokes, sheetStockLengthMm, stockSections, shouldShowShopElbowJoints } from '@/lib/sheetMetalJoints';
 import { buildTakeoff, takeoffLink, bomFor, jobEquipment } from '@/lib/wbTakeoff';
+import { ApprovedFittingIcon } from '@/components/ApprovedFittingIcon';
+import { SM_SIZING, assessDuctSizing, smSuggest, ductDimensionsLabel, rectangularEquivalentDiameter as eqDia } from '@/lib/ductSizing';
 import { networkAirflow, unitScale } from '@/lib/airflow';
 import { normDeg, planAngleFrom, rotatePt, snapToPlan, squareToPlan } from '@/lib/angle';
 import { pageTextFromItems, looksScanned } from '@/lib/specs';
@@ -335,7 +338,6 @@ const PALETTE = [...CATALOG.flatMap((g) => g.items), ...RETIRED];
 // Sheet metal duct: rectangular W x H or round, sized by hand.
 const isSheet = (conn) => conn?.material === 'sheet';
 const isRect = (conn) => isSheet(conn) && conn.shape !== 'round';
-const eqDia = (w, h) => Math.round((1.3 * (w * h) ** 0.625) / (w + h) ** 0.25);
 function ductRatingMm(conn) {
   if (!conn) return null;
   if (isRect(conn)) return eqDia(Number(conn.w) || 300, Number(conn.h) || 150);
@@ -410,7 +412,7 @@ async function imageFileToJpeg(file) {
 async function pdfFileToJpeg(file) {
   await ensurePdfWorker();
   const buffer = await file.arrayBuffer();
-  const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+  const pdf = await pdfjsLib.getDocument({ data: buffer, isEvalSupported: false }).promise;
   const { blob, sheet, text } = await pdfPageToJpeg(pdf, 1);
   return { blob, sheet, text, pages: pdf.numPages, pdf };
 }
@@ -418,7 +420,7 @@ async function pdfFileToJpeg(file) {
 // Every page's text of a spec PDF (no images), with progress.
 async function pdfFileText(file, onPage) {
   await ensurePdfWorker();
-  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
   const pages = [];
   try {
     for (let n = 1; n <= pdf.numPages; n += 1) {
@@ -1497,36 +1499,6 @@ function smTransLenMm(from, to, s) {
   return Math.max(150, Math.ceil((Math.max(ecc ? dW : dW / 2, dH / 2) * ratio) / 25) * 25);
 }
 
-// ---- Duct sizing from airflow (equal friction with a velocity cap) ----
-// Friction via Altshul–Tsal on the equivalent round diameter (galvanised steel, air at 20°C).
-const SM_SIZING = {
-  standard: { label: 'Standard (1.0 Pa/m, max 6 m/s)', pa: 1.0, vmax: 6 },
-  quiet: { label: 'Quiet (0.8 Pa/m, max 4 m/s)', pa: 0.8, vmax: 4 },
-};
-function smAirflow(lps, w, h) {
-  const q = Number(lps) / 1000; // m³/s
-  if (!(q > 0) || !(w > 0) || !(h > 0)) return null;
-  const v = q / ((w / 1000) * (h / 1000));
-  const d = eqDia(w, h) / 1000;
-  const vr = q / ((Math.PI * d * d) / 4);
-  const re = (vr * d) / 1.5e-5;
-  const f = 0.11 * (0.00009 / d + 68 / re) ** 0.25;
-  const fr = f >= 0.018 ? f : 0.85 * f + 0.0028;
-  return { v, pa: (fr / d) * ((1.2 * vr * vr) / 2) };
-}
-// Smallest width (50 mm steps) at each depth that meets the sizing rule, aspect ratio ≤ 4:1.
-function smSuggest(lps, mode = 'standard', depths = [200, 250, 300, 350, 400, 450, 500, 600]) {
-  const rule = SM_SIZING[mode] || SM_SIZING.standard;
-  if (!(Number(lps) > 0)) return [];
-  return depths.map((h) => {
-    for (let w = Math.max(100, Math.ceil(h / 2 / 50) * 50); w <= h * 4; w += 50) {
-      const a = smAirflow(lps, w, h);
-      if (a.pa <= rule.pa && a.v <= rule.vmax) return { w, h, ...a };
-    }
-    return null;
-  }).filter(Boolean);
-}
-
 // Split run `id` at `dist` (world units along it) into two tied runs; the far part takes `dims`.
 // Anything tied to or sitting on the far part moves to the new run. Returns null if dist is off the ends.
 function smSplit(sketch, items, id, dist, dims, ctx, newId) {
@@ -1652,6 +1624,30 @@ function StatusPicker({ value, onChange, noun }) {
   );
 }
 
+const PART_PREVIEW = {
+  bto: 'bto',
+  dbto: 'dbto',
+  reducer: 'reducer',
+  transition: 'reducer',
+  wallgrille: 'grille',
+  zone: 'damper',
+};
+
+function PartPreviewIcon({ tool, item, size }) {
+  let fitting = PART_PREVIEW[tool.type];
+  const spigots = tool.type === 'saplenum' ? spigotCount(item?.spec?.size, 2) : undefined;
+  if (spigots === 2 || spigots === 3) fitting = `plenum-${spigots}`;
+  if (tool.type === 'supply' && item?.spec?.variant === 'Polytech Round') fitting = 'diffuser';
+
+  return (
+    <EditorFittingIcon
+      fitting={fitting}
+      size={size}
+      fallback={<HvacSymbol type={tool.type} size={size - 4} spigots={spigots} className={partTone(tool)} />}
+    />
+  );
+}
+
 function ComponentList({ onPick, draggable = false, autoFocus = false, compact = false, myParts = [], onRemoveMyPart }) {
   const [q, setQ] = useState('');
   const query = q.trim().toLowerCase();
@@ -1703,7 +1699,7 @@ function ComponentList({ onPick, draggable = false, autoFocus = false, compact =
                 className={`w-full flex items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${draggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
               >
                 <span className="size-7 shrink-0 flex items-center justify-center rounded border border-border bg-card">
-                  <HvacSymbol type={t.type} size={20} className={partTone(t)} />
+                  <PartPreviewIcon tool={t} size={24} />
                 </span>
                 <span className="truncate">{t.label}</span>
               </button>
@@ -1846,6 +1842,8 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
   const [photoBusy, setPhotoBusy] = useState(false);
   const photoInputRef = useRef(null);
   const [levelBusy, setLevelBusy] = useState(false);
+  const levelSwitchRef = useRef(false);
+  const planLoadRef = useRef(false);
 
   // Undo history: record each committed edit, not intermediate pointer frames.
   useEffect(() => {
@@ -2594,17 +2592,20 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
     sketch.forEach((r) => {
       const ls = r.kind === 'smduct' ? runLs(r) : 0;
       if (!(ls > 0)) return;
-      const { w, h } = smDims(r);
-      const rule = SM_SIZING[r.sizeBy] || SM_SIZING.standard;
-      const a = smAirflow(ls, w, h);
+      const dims = smDims(r);
+      const { h } = dims;
+      const round = smMat(r) === 'spiral';
+      const a = assessDuctSizing(ls, dims, r.sizeBy, round);
       if (!a) return;
-      const best = smSuggest(ls, r.sizeBy).find((x) => x.h === h);
+      const label = ductDimensionsLabel(dims, round);
+      const candidates = smSuggest(ls, r.sizeBy, { round });
+      const best = round ? candidates[0] : candidates.find((candidate) => candidate.h === h);
       const auto = !(Number(r.ls) > 0) ? airflow.runs.get(r.id) : null;
       const how = auto ? ` (from ${auto.outlets} outlet${auto.outlets === 1 ? '' : 's'}${auto.missing ? `, ${auto.missing} with no airflow yet` : ''})` : '';
-      if (a.v > rule.vmax || a.pa > rule.pa * 1.15) {
-        out.push({ level: 'warn', group: 'Duct sizing', title: `${w}/${h} at ${ls} L/s is too small — ${a.v.toFixed(1)} m/s, ${a.pa.toFixed(2)} Pa/m`, detail: `${best ? `Try ${best.w}/${best.h}.` : 'Go deeper.'}${how} Tap here to select the run.`, sketchId: r.id });
+      if (a.over) {
+        out.push({ level: 'warn', group: 'Duct sizing', title: `${label} at ${ls} L/s exceeds sizing limits — ${a.v.toFixed(1)} m/s, ${a.pa.toFixed(2)} Pa/m`, detail: `${best ? `Try ${ductDimensionsLabel(best, round)}.` : round ? 'Check a larger available diameter.' : 'Go deeper.'}${how} Tap here to select the run.`, sketchId: r.id });
       } else {
-        out.push({ level: 'ok', group: 'Duct sizing', title: `${w}/${h} at ${ls} L/s — ${a.v.toFixed(1)} m/s, ${a.pa.toFixed(2)} Pa/m${how}`, sketchId: r.id });
+        out.push({ level: 'ok', group: 'Duct sizing', title: `${label} at ${ls} L/s — ${a.v.toFixed(1)} m/s, ${a.pa.toFixed(2)} Pa/m${how}`, sketchId: r.id });
       }
     });
     return out;
@@ -3373,18 +3374,21 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
   }
 
   async function loadPlanFile(file) {
+    if (planLoadRef.current || levelSwitchRef.current || restoringDraftRef.current) return;
     const isImage = file.type.startsWith('image/');
     const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
     if (!isImage && !isPdf) {
       setStatus('Use a JPG, PNG, phone photo, or PDF plan.');
       return;
     }
+    planLoadRef.current = true;
     setPlanBusy(true);
     setStatus(isPdf ? 'Rendering PDF page 1…' : 'Preparing plan…');
     let blob;
     let note = '';
     let nextSheet = null;
     let nextText = '';
+    let split = null;
     try {
       if (isPdf) {
         const res = await pdfFileToJpeg(file);
@@ -3399,7 +3403,7 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
             for (let k = 2; used.has(nm.toLowerCase()); k += 1) nm = `Page ${i + 2} (${k})`;
             return nm;
           });
-          setPdfSplit({ pdf: res.pdf, pages: res.pages, names, busy: false });
+          split = { pdf: res.pdf, pages: res.pages, names, busy: false };
         } else res.pdf?.destroy?.();
       } else {
         blob = await imageFileToJpeg(file);
@@ -3409,6 +3413,7 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
       const msg = err?.message || 'unknown error';
       setStatus(`Could not read plan: ${msg}`);
       toast.error('Plan could not be read', { description: msg });
+      planLoadRef.current = false;
       setPlanBusy(false);
       return;
     }
@@ -3424,11 +3429,14 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
       historyRef.current = { stack: [], index: -1 };
       fitView();
       onSavePageText?.(page.Id, nextText);
+      if (split) setPdfSplit(split);
       markDirty(`Plan loaded${note} · now set the scale`);
     } catch (err) {
       setStatus(`Could not store plan: ${err?.message || 'unknown error'} · previous plan retained`);
+      split?.pdf.destroy().catch(() => {});
       toast.error('Plan could not be stored', { description: `${err?.message || 'unknown error'} — try loading the plan again before you save.` });
     } finally {
+      planLoadRef.current = false;
       setPlanBusy(false);
     }
   }
@@ -4271,6 +4279,10 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
           const ny = (pts[i].x - pts[j].x) / L;
           dxf.line('DUCT-SM', pts[i].x + nx * hw, pts[i].y + ny * hw, pts[i].x - nx * hw, pts[i].y - ny * hw);
         });
+        for (const fitting of smEndFittings(x, smCtx)) {
+          if (fitting.type !== 'bto') continue;
+          dxf.poly('DUCT-SM-FIT', branchShoePoints(P(fitting.at), fitting.u, hw, 120, 75), true);
+        }
         const sg = longestSeg(pts);
         dxf.text('TEXT', sg.x, sg.y - hw - th * 0.6, th, `${DUCT_PREFIX[x.air] || ''}${smSizeText(x)} ${SM_MATS[smMat(x)]}`, sg.ang);
       }
@@ -4294,7 +4306,7 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
-    toast.success('DXF exported', { description: 'Millimetres, one layer per kind (walls, sheet metal, flex, equipment, text).' });
+    toast.success('DXF exported', { position: 'bottom-right', description: 'Millimetres, one layer per kind (walls, sheet metal, flex, equipment, text).' });
   }
 
   // Cap / uncap the open ends of a run.
@@ -4664,6 +4676,8 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
   // Print view: the plan fitted to an A4 landscape sheet (plus schedule), or the pick slip.
   // The browser's print dialog saves it as a PDF.
   function exportPdf(mode) {
+    setSelectedSketchId(null);
+    setAllSel(false);
     setSelectedId(null);
     setSelectedConnId(null);
     setPendingPort(null);
@@ -4857,7 +4871,7 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
 
   async function save(opts = {}) {
     if (savingRef.current || restoringDraftRef.current || dragRef.current || rotateCleanupRef.current) return false;
-    if (planBusy) {
+    if (planBusy || planLoadRef.current) {
       toast.message('Plan still loading — save again in a moment.');
       setStatus('Plan still loading…');
       return false;
@@ -4894,24 +4908,17 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
 
   // Switch floor level (saves this one first) or add a new level.
   async function switchLevel(value) {
-    if (value === String(page.Id)) return;
-    if (value === '__add') {
-      const name = window.prompt('Name for the new level', `Level ${levels.length + 1}`);
-      if (!name || !name.trim()) return;
-      setLevelBusy(true);
-      try {
-        if (planBusy || savingRef.current || (dirtyRef.current && !(await save({ quiet: true }))) || dirtyRef.current) return;
-        await onAddLevel?.(name.trim());
-      } finally {
-        setLevelBusy(false);
-      }
-      return;
-    }
+    if (value === String(page.Id) || levelSwitchRef.current || planLoadRef.current || planBusy) return;
+    const name = value === '__add' ? window.prompt('Name for the new level', 'Level ' + (levels.length + 1))?.trim() : null;
+    if (value === '__add' && !name) return;
+    levelSwitchRef.current = true;
     setLevelBusy(true);
     try {
-      if (planBusy || savingRef.current || (dirtyRef.current && !(await save({ quiet: true }))) || dirtyRef.current) return;
-      onSwitchLevel?.(value);
+      if (savingRef.current || (dirtyRef.current && !(await save({ quiet: true }))) || dirtyRef.current) return;
+      if (value === '__add') await onAddLevel?.(name);
+      else await onSwitchLevel?.(value);
     } finally {
+      levelSwitchRef.current = false;
       setLevelBusy(false);
     }
   }
@@ -5089,7 +5096,7 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
     return (
       <div className="mb-2">
         <div className="font-bold uppercase tracking-wider text-[10px] border-b-2 border-black pb-1 mb-1">Your system</div>
-        {rows.length === 0 && <p>Nothing drawn yet.</p>}
+        {rows.length === 0 && <p>No new equipment, outlets or zones are listed for this drawing.</p>}
         {rows.map(([k, v], i) => (
           <div key={i} className="flex gap-2 border-b border-gray-300 py-0.5 text-[10px]">
             <span className="w-24 shrink-0 text-gray-700">{k}</span>
@@ -5179,9 +5186,9 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
           <ApperIcon name="Layers3" size={15} className="text-muted-foreground" />
           <select
             value={String(page.Id)}
-            disabled={levelBusy || !online}
+            disabled={levelBusy || planBusy || !online}
             onChange={(event) => switchLevel(event.target.value)}
-            className="h-9 max-w-36 rounded-md border border-input bg-background px-2 text-sm"
+            className="h-9 max-w-24 lg:max-w-36 rounded-md border border-input bg-background px-2 text-sm"
             aria-label="Floor level"
           >
             {(levels.length ? levels : [page]).map((l) => <option key={l.Id} value={String(l.Id)}>{l.Name}</option>)}
@@ -5194,25 +5201,25 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
             <span className="hidden md:inline">{`Specs${project?.specDocs_c?.length ? ` (${project.specDocs_c.length})` : ''}`}</span>
           </Button>
         )}
-        <Button variant="outline" size="sm" className="shrink-0" onClick={openJob} title="Customer name, address and phone">
+        <Button variant="outline" size="sm" className="shrink-0" onClick={openJob} aria-label="Job details" title="Customer name, address and phone">
           <ApperIcon name="UserRound" size={15} />
-          <span className="hidden md:inline">Job details</span>
+          <span className="hidden lg:inline">Job details</span>
         </Button>
-        <Button variant="outline" size="sm" className="shrink-0" onClick={() => setPrintDialog(true)} title="Export the plan and schedule as a PDF">
+        <Button variant="outline" size="sm" className="shrink-0" onClick={() => setPrintDialog(true)} aria-label="Export PDF" title="Export the plan and schedule as a PDF">
           <ApperIcon name="FileDown" size={15} />
-          <span className="hidden md:inline">Export PDF</span>
+          <span className="hidden lg:inline">Export PDF</span>
         </Button>
-        <Button variant="outline" size="sm" className="shrink-0" onClick={exportDxf} title="Export DXF for AutoCAD / other CAD  ·  Ctrl + Shift + E">
+        <Button variant="outline" size="sm" className="shrink-0" onClick={exportDxf} aria-label="DXF" title="Export DXF for AutoCAD / other CAD  ·  Ctrl + Shift + E">
           <ApperIcon name="FileCode2" size={15} />
-          <span className="hidden md:inline">DXF</span>
+          <span className="hidden lg:inline">DXF</span>
         </Button>
-        <Button variant="outline" size="sm" className="shrink-0" onClick={() => setPickOpen(true)} title="Check and edit the pick slip, then print it for the store">
+        <Button variant="outline" size="sm" className="shrink-0" onClick={() => setPickOpen(true)} aria-label="Pick slip" title="Check and edit the pick slip, then print it for the store">
           <ApperIcon name="ClipboardList" size={15} />
-          <span className="hidden md:inline">Pick slip</span>
+          <span className="hidden lg:inline">Pick slip</span>
         </Button>
-        <Button className="hidden sm:inline-flex shrink-0" onClick={save}>
+        <Button className="hidden sm:inline-flex shrink-0" aria-label="Save drawing" onClick={save}>
           <ApperIcon name="Save" size={16} />
-          Save drawing
+          <span className="hidden lg:inline">Save drawing</span>
         </Button>
       </header>
 
@@ -5225,12 +5232,12 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
         <div className="dp-noprint sticky top-[90px] z-20 bg-card">
         <div className="dp-noprint border-b border-border bg-card px-2 py-1 flex flex-nowrap items-center gap-1.5 shrink-0 overflow-x-auto [&_button]:shrink-0 [&>*]:shrink-0">
           <input ref={fileRef} type="file" accept="image/*,.pdf,application/pdf" className="hidden" onChange={loadPlan} />
-          <Button variant="outline" size="sm" className="h-8 px-2" disabled={planBusy} title="Load a plan (PDF or image)  ·  O" onClick={() => fileRef.current?.click()}>
+          <Button variant="outline" size="sm" className="h-8 px-2" disabled={planBusy || levelBusy} title="Load a plan (PDF or image)  ·  O" onClick={() => fileRef.current?.click()}>
             <ApperIcon name={planBusy ? 'Loader' : 'ImagePlus'} size={15} className={planBusy ? 'animate-spin' : ''} />
             <span className="hidden xl:inline">{planBusy ? 'Loading…' : 'Plan'}</span>
           </Button>
           {background && (
-            <Button variant="ghost" size="sm" className="h-8 px-2" title="Remove the plan image" onClick={() => { setBackground(''); setPlanFile([]); setScale(null); setScaleDraft(null); historyRef.current = { stack: [], index: -1 }; markDirty('Plan removed · unsaved changes'); }}>
+            <Button variant="ghost" size="sm" className="h-8 px-2" title="Remove the plan image" disabled={planBusy || levelBusy} onClick={() => { setSheet(null); onSavePageText?.(page.Id, ''); setBackground(''); setPlanFile([]); setScale(null); setScaleDraft(null); historyRef.current = { stack: [], index: -1 }; markDirty('Plan removed · unsaved changes'); }}>
               <ApperIcon name="ImageOff" size={15} />
             </Button>
           )}
@@ -5363,7 +5370,7 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
               <div className="flex gap-1">
                 {group.items.map((tool) => (
                   <Button key={tool.type} variant="outline" size="sm" title={`Add ${tool.label}`} className="h-auto w-[72px] flex-col gap-0.5 px-1 py-1.5 shrink-0 text-[10px] font-normal leading-tight whitespace-normal" onClick={() => addItem(tool.type)}>
-                    <HvacSymbol type={tool.type} size={22} className={partTone(tool)} />
+                    <PartPreviewIcon tool={tool} size={24} />
                     <span className="line-clamp-2 text-center">{tool.label}</span>
                   </Button>
                 ))}
@@ -5757,8 +5764,8 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                           if (f.type === 'bto') {
                             // Shoe: flared collar where the branch leaves the main.
                             const L = Math.max(4, 120 * mm);
-                            const flare = wB + Math.max(2, 75 * mm);
-                            const q = `${f.at.x + n.x * flare},${f.at.y + n.y * flare} ${f.at.x - n.x * flare},${f.at.y - n.y * flare} ${f.at.x + f.u.x * L - n.x * wB},${f.at.y + f.u.y * L - n.y * wB} ${f.at.x + f.u.x * L + n.x * wB},${f.at.y + f.u.y * L + n.y * wB}`;
+                            const q = branchShoePoints(f.at, f.u, wB, L, Math.max(2, 75 * mm))
+                              .map(({ x, y }) => [x, y].join(',')).join(' ');
                             return <polygon key={i} points={q} fill={fillC} stroke={edge} strokeWidth={pen} style={{ pointerEvents: 'none' }} />;
                           }
                           const L = Math.max(5, (f.lenMm || Math.max(250, Math.abs(f.from.w - f.to.w) * 1.2)) * mm);
@@ -6495,6 +6502,17 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                         <span>{`${(AIR_NAME[a] || a).replace(/^./, (c) => c.toUpperCase())} duct`}</span>
                       </div>
                     ))}
+                    {[
+                      ['straight', 'Sheet metal run', sketch.some((s) => s.kind === 'smduct')],
+                      ['square-elbow', 'Square elbow', sketch.some((s) => s.kind === 'smduct' && s.pts?.length > 2 && s.bend !== 'radius')],
+                      ['radius-elbow', 'Radius elbow', sketch.some((s) => s.kind === 'smduct' && s.pts?.length > 2 && s.bend === 'radius')],
+                      ['flex', 'Flexible duct', runs.some(({ conn }) => conn.type === 'flex')],
+                    ].filter(([, , present]) => present).map(([fitting, label]) => (
+                      <div key={fitting} className="flex items-center gap-1">
+                        <ApprovedFittingIcon fitting={fitting} customer={printMode === 'customer'} />
+                        <span>{label}</span>
+                      </div>
+                    ))}
                     {customs.map((i) => (
                       <div key={`cp-${i.id}`} className="flex items-center gap-1">
                         <span className="inline-flex size-4 shrink-0 items-center justify-center border border-current text-[6px] font-bold">×</span>
@@ -6505,7 +6523,13 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                       const tool = getTool(t);
                       return (
                         <div key={t} className="flex items-center gap-1">
-                          <span className="inline-flex size-4 shrink-0 items-center justify-center"><HvacSymbol type={t} size={14} className={partTone(getTool(t))} /></span>
+                          <span className="inline-flex size-4 shrink-0 items-center justify-center"><ApprovedFittingIcon
+                            fitting={t === 'reducer' || t === 'transition' ? 'reducer'
+                              : t === 'supply' && items.filter((item) => item.type === 'supply').every((item) => item.spec?.variant === 'Polytech Round') ? 'diffuser'
+                                : undefined}
+                            customer={printMode === 'customer'}
+                            fallback={<HvacSymbol type={t} size={14} className={partTone(getTool(t))} />}
+                          /></span>
                           <span className="truncate">{`${tool?.tag || ''} ${tool?.label || t}`.trim()}</span>
                         </div>
                       );
@@ -6591,16 +6615,19 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
           </div>
           {rightTab === 'selection' && selected && selectedTool && (
             <div className="space-y-3">
-              <div>
-                <div className="text-sm font-semibold">{tags[selected.id]}</div>
-                <div className="text-xs text-muted-foreground">
-                  {selected.type === 'indoor' && selected.spec?.model && selected.spec.model !== CHOOSE_MODEL
-                    ? selected.spec.model
-                    : selected.type === 'outdoor' && (selected.outdoorModel || selected.suits)
-                      ? `${selectedTool.label} · ${selected.outdoorModel || `to suit ${selected.suits}`}`
-                      : FAN_TYPES.has(selected.type) && (selected.fanModel || '').trim()
-                        ? `${selectedTool.label} · ${selected.fanModel.trim()}${(selected.fanSupplier || '').trim() ? ` · ${selected.fanSupplier.trim()}` : ''}`
-                        : selectedTool.label}
+              <div className="flex items-center gap-2">
+                <PartPreviewIcon tool={selectedTool} item={selected} size={32} />
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold">{tags[selected.id]}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {selected.type === 'indoor' && selected.spec?.model && selected.spec.model !== CHOOSE_MODEL
+                      ? selected.spec.model
+                      : selected.type === 'outdoor' && (selected.outdoorModel || selected.suits)
+                        ? `${selectedTool.label} · ${selected.outdoorModel || `to suit ${selected.suits}`}`
+                        : FAN_TYPES.has(selected.type) && (selected.fanModel || '').trim()
+                          ? `${selectedTool.label} · ${selected.fanModel.trim()}${(selected.fanSupplier || '').trim() ? ` · ${selected.fanSupplier.trim()}` : ''}`
+                          : selectedTool.label}
+                  </div>
                 </div>
               </div>
               {selected.type === 'earbig' && <p className="text-[11px] leading-snug text-muted-foreground">Three outlet faces: each takes one large outlet (14" or 16") or a pair up to 12". So 6 x 12" or 3 x 16" at most.</p>}
@@ -6969,8 +6996,11 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                     key={id}
                     type="button"
                     onClick={() => updateSelectedConnection(id === 'sheet' ? { material: 'sheet', shape: selectedConn.shape || 'rect', w: selectedConn.w || 300, h: selectedConn.h || 150 } : { material: undefined })}
-                    className={`rounded-md border px-2 py-1.5 text-[11px] font-medium ${(selectedConn.material === 'sheet') === (id === 'sheet') ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'}`}
+                    className={`flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-medium ${(selectedConn.material === 'sheet') === (id === 'sheet') ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'}`}
                   >
+                    {(id === 'flex' || selectedConn.shape !== 'round') && (
+                      <EditorFittingIcon fitting={id === 'flex' ? 'flex' : 'straight'} size={24} />
+                    )}
                     {label}
                   </button>
                 ))}
@@ -7234,7 +7264,10 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                     )}
                     <div className="grid grid-cols-3 gap-2">
                       <label className="flex flex-col gap-1 text-xs">
-                        <span className="text-muted-foreground">Bends</span>
+                        <span className="flex items-center gap-1 text-muted-foreground">
+                          {smMat(s) !== 'spiral' && <EditorFittingIcon fitting={smIsRadius(s) ? 'radius-elbow' : 'square-elbow'} size={24} />}
+                          Bends
+                        </span>
                         <select value={smIsRadius(s) ? 'radius' : 'square'} onChange={(event) => updateSketch(s.id, { bend: event.target.value, vanes: '' })} className="h-9 rounded-md border border-input bg-background px-2 text-sm">
                           <option value="square">Square</option>
                           <option value="radius">Radius</option>
@@ -7268,7 +7301,7 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                       const a = airflow.runs.get(s.id);
                       return (
                         <div className="text-[11px] text-muted-foreground">
-                          {a.lps > 0 ? `Auto: ${a.lps} L/s from ${a.outlets} outlet${a.outlets === 1 ? '' : 's'} it feeds.` : `Feeds ${a.outlets} outlet${a.outlets === 1 ? '' : 's'} with no airflow yet.`}
+                          {a.from === 'unresolved' ? 'Automatic airflow unresolved. See Airflow checks.' : a.lps > 0 ? `Auto: ${a.lps} L/s from ${a.outlets} outlet${a.outlets === 1 ? '' : 's'} it feeds.` : `Feeds ${a.outlets} outlet${a.outlets === 1 ? '' : 's'} with no airflow yet.`}
                           {a.missing > 0 && a.lps > 0 && ` ${a.missing} have no airflow yet — type it on the outlet, or draw its room with a heat load.`}
                           {' Type a figure to override.'}
                         </div>
@@ -7276,14 +7309,16 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                     })()}
                     {runLs(s) > 0 && (() => {
                       const ls = runLs(s);
-                      const { w, h } = smDims(s);
-                      const rule = SM_SIZING[s.sizeBy] || SM_SIZING.standard;
-                      const now = smAirflow(ls, w, h);
-                      const sug = smSuggest(ls, s.sizeBy);
-                      const same = sug.find((x) => x.h === h);
-                      const others = sug.filter((x) => x.h !== h && x.w >= x.h).slice(0, 3);
-                      const over = now && (now.v > rule.vmax || now.pa > rule.pa * 1.15);
-                      const use = (x) => { updateSketch(s.id, { w: x.w, h: x.h }); toast.message(`Resized to ${x.w}/${x.h}`); };
+                      const dims = smDims(s);
+                      const { w, h } = dims;
+                      const round = smMat(s) === 'spiral';
+                      const label = ductDimensionsLabel(dims, round);
+                      const now = assessDuctSizing(ls, dims, s.sizeBy, round);
+                      const sug = smSuggest(ls, s.sizeBy, { round });
+                      const same = round ? sug[0] : sug.find((x) => x.h === h);
+                      const others = round ? [] : sug.filter((x) => x.h !== h && x.w >= x.h).slice(0, 3);
+                      const over = now?.over;
+                      const use = (x) => { updateSketch(s.id, round ? { w: x.w } : { w: x.w, h: x.h }); toast.message('Duct resized'); };
                       return (
                         <div className={`rounded-md border p-2 space-y-2 text-xs ${over ? 'border-red-400 bg-red-50 dark:bg-red-950/30' : 'border-border'}`}>
                           <div className="flex items-center justify-between gap-2">
@@ -7292,12 +7327,12 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                               {Object.entries(SM_SIZING).map(([k, r]) => <option key={k} value={k}>{r.label}</option>)}
                             </select>
                           </div>
-                          {now && <div>{`${w}/${h} at ${ls} L/s: `}<span className={over ? 'font-semibold text-red-700' : 'font-semibold'}>{`${now.v.toFixed(1)} m/s · ${now.pa.toFixed(2)} Pa/m`}</span>{over ? ' — too small' : ' — OK'}</div>}
+                          {now && <div>{`${label} at ${ls} L/s: `}<span className={over ? 'font-semibold text-red-700' : 'font-semibold'}>{`${now.v.toFixed(1)} m/s · ${now.pa.toFixed(2)} Pa/m`}</span>{over ? ' — too small' : ' — OK'}</div>}
                           {same && (same.w !== w) && (
-                            <Button size="sm" className="h-8 w-full" onClick={() => use(same)}>{`Use ${same.w}/${same.h} (keeps ${h} deep) — ${same.v.toFixed(1)} m/s`}</Button>
+                            <Button size="sm" className="h-8 w-full" onClick={() => use(same)}>{`Use ${ductDimensionsLabel(same, round)} — ${same.v.toFixed(1)} m/s`}</Button>
                           )}
-                          {same && same.w === w && <div className="text-muted-foreground">{`${w}/${h} is the smallest width at this depth.`}</div>}
-                          {!same && <div className="text-muted-foreground">{`No width at ${h} deep stays within 4:1 — go deeper.`}</div>}
+                          {!round && same && same.w === w && <div className="text-muted-foreground">{`${w}/${h} is the smallest width at this depth.`}</div>}
+                          {!same && !round && <div className="text-muted-foreground">{`No width at ${h} deep stays within 4:1 — go deeper.`}</div>}
                           {others.length > 0 && (
                             <div className="flex flex-wrap gap-1">
                               <span className="text-muted-foreground self-center">Other depths:</span>
@@ -7724,7 +7759,7 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
           bomRows={equipment.groups.flatMap((g) => g.rows.map((r) => ({ name: r.name, qty: r.qty })))}
           onAddFiles={addSpecFiles}
           onRemoveDoc={removeSpecDoc}
-          onOpenLevel={(id) => { if (String(id) !== String(page.Id)) onSwitchLevel?.(String(id)); }}
+          onOpenLevel={(id) => switchLevel(String(id))}
           busy={specBusy}
         />
       )}

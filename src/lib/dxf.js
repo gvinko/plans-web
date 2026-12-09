@@ -8,6 +8,7 @@ const LAYER_COLOURS = {
   ROOMS: 8,
   'DUCT-SM': 3,
   'DUCT-SM-CL': 9,
+  'DUCT-SM-FIT': 3,
   'DUCT-FLEX': 5,
   SERVICES: 30,
   EQUIP: 4,
@@ -37,7 +38,15 @@ export function createDxf() {
       if (closed && pts.length > 2) api.line(layer, pts[pts.length - 1].x, pts[pts.length - 1].y, pts[0].x, pts[0].y);
     },
     text(layer, x, y, height, str, rotDeg = 0) {
-      const clean = String(str ?? '').replace(/[\r\n]+/g, ' ').trim();
+      // R12 readers default to Windows-1252, while the browser writes UTF-8.
+      // ASCII notation and DXF escapes keep labels readable in both.
+      const clean = String(str ?? '')
+        .replace(/[\r\n\t]+/g, ' ')
+        .trim()
+        .replaceAll('→', ' -> ')
+        .replaceAll('Ø', '%%c')
+        .replaceAll('×', 'x')
+        .replace(/[^\x20-\x7E]/g, (char) => `\\U+${char.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`);
       if (!clean) return;
       layers.add(layer);
       ents.push(`0\nTEXT\n8\n${layer}\n10\n${n(x)}\n20\n${n(-y)}\n30\n0\n40\n${n(height)}\n1\n${clean}\n50\n${n(-rotDeg)}`);
@@ -102,4 +111,14 @@ export function writeSheetMetalDxf(dxf, points, layout, { shop = false, sheetLen
       dxf.arc('DUCT-SM', b.c, Math.hypot(from.x - b.c.x, from.y - b.c.y), from, to, b.sweep);
     }
   }
+}
+
+// Match the drawing's inferred shoe in the coordinate system of the caller.
+export function branchShoePoints(at, direction, halfWidth, length, extraWidth) {
+  const normal = { x: -direction.y, y: direction.x };
+  const flare = halfWidth + extraWidth;
+  return [[0, flare], [0, -flare], [length, -halfWidth], [length, halfWidth]].map(([along, across]) => ({
+    x: at.x + direction.x * along + normal.x * across,
+    y: at.y + direction.y * along + normal.y * across,
+  }));
 }
