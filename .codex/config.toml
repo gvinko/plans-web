@@ -1,0 +1,3 @@
+[mcp_servers.sculta]
+command = "npx"
+args = ["-y", "-p", "sculta-3d", "sculta-mcp"]

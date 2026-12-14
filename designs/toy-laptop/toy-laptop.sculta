@@ -1,0 +1,66 @@
+# Toy laptop source; all dimensions are millimetres.
+# P1S plate target is 256 x 256 mm. Scene units are explicitly millimetres.
+units("mm")
+
+# Main base shell: a 2 mm floor and 3 mm perimeter walls.
+base_shell = box(150, 100, 12, z0=0)
+  | bevel(vertical, 2, segs=3)
+  | cut(box(144, 94, 10, at=(0, 0, 7)))
+  | mat("graphite", color=(0.12, 0.15, 0.19), roughness=0.7)
+
+# The keyboard rests just above the inner floor.
+keyboard_deck = box(92, 53, 1.6, at=(-15, -19, 2.8))
+  | bevel(vertical, 1, segs=2)
+  | mat("silver", color=(0.72, 0.76, 0.80), metallic=0.15, roughness=0.45)
+
+# Blue clicker keys as a single AMS colour group, raised from the deck.
+blue_clickers = box(10, 7, 2.2, at=(-50, -35, 4.7))
+  | bevel(vertical, 1, segs=2)
+  | add(box(10, 7, 2.2), at=[(-38,-35,4.7),(-26,-35,4.7),(-14,-35,4.7),(-2,-35,4.7),(10,-35,4.7),(22,-35,4.7),
+    (-50,-26,4.7),(-38,-26,4.7),(-26,-26,4.7),(-14,-26,4.7),(-2,-26,4.7),(10,-26,4.7),(22,-26,4.7),
+    (-50,-17,4.7),(-38,-17,4.7),(-26,-17,4.7),(-14,-17,4.7),(-2,-17,4.7),(10,-17,4.7)])
+  | mat("clicker_blue", color=(0.04, 0.36, 0.92), roughness=0.38)
+
+trackpad = box(48, 30, 1.2, at=(24, 17, 4.2))
+  | bevel(vertical, 2, segs=3)
+  | mat("trackpad_dark", color=(0.22, 0.27, 0.32), roughness=0.5)
+
+# Screen back panel. It pivots on the rear hinge; the paper/card insert slides
+# down between the guide rails and is retained by the removable top clip.
+screen_back = box(150, 4, 96, at=(0, 48, 61))
+  | bevel(vertical, 2, segs=3)
+  | mat("screen_black", color=(0.07, 0.09, 0.12), roughness=0.55)
+
+screen_left_guide = box(7, 8, 88, at=(-71.5, 45, 61))
+  | cut(box(2.2, 4, 90, at=(-69.1, 45, 61)))
+  | mat("screen_black", color=(0.07, 0.09, 0.12), roughness=0.55)
+
+screen_right_guide = box(7, 8, 88, at=(71.5, 45, 61))
+  | cut(box(2.2, 4, 90, at=(69.1, 45, 61)))
+  | mat("screen_black", color=(0.07, 0.09, 0.12), roughness=0.55)
+
+screen_bottom_guide = box(136, 8, 5, at=(0, 45, 20.5))
+  | bevel(vertical, 1, segs=2)
+  | mat("screen_black", color=(0.07, 0.09, 0.12), roughness=0.55)
+
+screen_top_clip = box(136, 8, 5, at=(0, 45, 105))
+  | bevel(vertical, 1, segs=2)
+  | mat("screen_black", color=(0.07, 0.09, 0.12), roughness=0.55)
+
+# Interleaved barrels are printed separately; use a 2.8 mm hinge pin with
+# 0.25 mm radial running clearance. The hinge axis is parallel to X.
+base_hinges = cyl(4, 24, axis=x, at=[(-50,48,9),(0,48,9),(50,48,9)])
+  | cut(cyl(1.55, 26, axis=x, at=[(-50,48,9),(0,48,9),(50,48,9)]))
+  | mat("graphite", color=(0.12, 0.15, 0.19), roughness=0.7)
+
+lid_hinges = cyl(4, 24, axis=x, at=[(-25,48,9),(25,48,9)])
+  | cut(cyl(1.55, 26, axis=x, at=[(-25,48,9),(25,48,9)]))
+  | mat("screen_black", color=(0.07, 0.09, 0.12), roughness=0.55)
+
+hinge_pin = cyl(1.3, 144, axis=x, at=(0,48,9))
+  | mat("silver", color=(0.72, 0.76, 0.80), metallic=0.15, roughness=0.45)
+
+# Paper insert template, optional for assembly illustration. Replace with a
+# printed image card, max 134 x 78 mm, nominal 0.3 mm sheet.
+screen_insert_template = box(138, 0.3, 78, at=(0,45.5,61))
+  | mat("paper_white", color=(0.95, 0.95, 0.92), roughness=0.9)
