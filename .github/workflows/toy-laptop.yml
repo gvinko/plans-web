@@ -1,0 +1,40 @@
+name: Build toy laptop CAD exports
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'designs/toy-laptop/**'
+      - '.github/workflows/toy-laptop.yml'
+  pull_request:
+    paths:
+      - 'designs/toy-laptop/**'
+      - '.github/workflows/toy-laptop.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Resolve Sculta CAD engine
+        run: npx -y sculta-3d --version
+      - name: Generate strict, colour grouped plate exports
+        run: |
+          mkdir -p dist/toy-laptop
+          for plate in base screen hinges; do
+            npx -y sculta-3d eval --strict --unit mm --scene --out "dist/toy-laptop/plate-${plate}-ams.3mf" "designs/toy-laptop/plate-${plate}.sculta"
+            npx -y sculta-3d eval --strict --unit mm --scene --out "dist/toy-laptop/plate-${plate}.stl" "designs/toy-laptop/plate-${plate}.sculta"
+          done
+          cp designs/toy-laptop/*.sculta dist/toy-laptop/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: toy-laptop-p1s-ams
+          path: dist/toy-laptop/
+          if-no-files-found: error
+          retention-days: 30
