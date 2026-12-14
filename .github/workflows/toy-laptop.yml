@@ -22,6 +22,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Validate Plan2Print page build
+        run: |
+          npm ci
+          npm run lint
+          npm run build
+          test -s dist/plan2print-studio.html
       - name: Resolve Sculta CAD engine
         run: npx -y sculta-3d --version
       - name: Generate strict, colour grouped plate exports
