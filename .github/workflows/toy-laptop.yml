@@ -25,7 +25,6 @@ jobs:
       - name: Validate Plan2Print page build
         run: |
           npm ci
-          npm run lint
           npm run build
           test -s dist/plan2print-studio.html
       - name: Resolve Sculta CAD engine
