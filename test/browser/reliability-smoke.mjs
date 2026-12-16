@@ -60,12 +60,17 @@ try {
  assert.equal(await p.getByRole('button',{name:/^Sheet metal run/}).count(),19);
  assert.ok(await p.evaluate(async()=> (await caches.keys()).includes('unrelated-cache-test')));
  // Build a real tiny PDF with xref offsets (no external library or service).
+ const planInput = p.locator('input[accept="image/*,.pdf,application/pdf"]');
+ const previousInput = await planInput.elementHandle();
  await p.getByLabel('Floor level').selectOption('1');
+ // Switching floors replaces the workspace after the local data read completes.
+ await p.waitForFunction(input => !input.isConnected, previousInput);
+ await p.waitForFunction(() => document.querySelector('select[aria-label="Floor level"]')?.value === '1');
  const content='0 0 0 RG 30 30 150 150 re S';
  const objs=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>','<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R >>',`<< /Length ${content.length} >>\nstream\n${content}\nendstream`];
  let pdf='%PDF-1.4\n';const offsets=[0];for(let i=0;i<objs.length;i++){offsets.push(pdf.length);pdf+=`${i+1} 0 obj\n${objs[i]}\nendobj\n`;}
  const xref=pdf.length;pdf+=`xref\n0 ${offsets.length}\n0000000000 65535 f \n`+offsets.slice(1).map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
- await p.locator('input[accept="image/*,.pdf,application/pdf"]').setInputFiles({name:'offline-fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from(pdf)});
+ await planInput.setInputFiles({name:'offline-fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from(pdf)});
  await p.getByTitle('Remove the plan image').waitFor({timeout:12000});
  await p.waitForTimeout(2200);
  const attachment=await p.evaluate(async()=>{const db=await new Promise(r=>{const q=indexedDB.open('ductplanner');q.onsuccess=()=>r(q.result)});const row=await new Promise(r=>{const q=db.transaction('plan_pages').objectStore('plan_pages').get(1);q.onsuccess=()=>r(q.result)});db.close();return row.planFile_c;});
