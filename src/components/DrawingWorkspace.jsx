@@ -18,6 +18,7 @@ import { DUCTED_MODELS } from '@/data/ductedModels';
 import { unitDims } from '@/data/unitDims';
 import { SPLIT_MODELS } from '@/data/splitModels';
 import { PAIR_COILS, UNIT_COIL } from '@/data/pipeSizing';
+import { PIPE_CHECKED, pipeSource } from '@/data/pipeSources';
 import AutoLayoutDialog from '@/components/AutoLayoutDialog';
 import { CLIMATES, DEFAULT_CLIMATE, ROOM_TYPES, ORIENTS, SHADING, CEILINGS, WALLS, GLAZING, calcRoomLoad } from '@/lib/heatLoad';
 import { buildLayout } from '@/lib/autoLayout';
@@ -2329,8 +2330,10 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
         return;
       }
       if (conn.type === 'pipe') {
-        const k = pipeCoil(conn).idx ?? -1;
-        const c = coils.get(k) || { m: 0, n: 0 };
+        const pick = pipeCoil(conn);
+        const k = pick.idx ?? -1;
+        const c = coils.get(k) || { m: 0, n: 0, unchecked: new Set() };
+        if (pick.unchecked) c.unchecked.add(modelCodes(pick.model).indoor || pick.model);
         c.m += metres || 0;
         c.n += 1;
         coils.set(k, c);
@@ -2402,9 +2405,9 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
       else add('Ductwork', nm, count, { swatch: '#94a3b8', note: 'runs — set the scale for lengths' });
     });
     const RD = 'Refrigeration & drains';
-    coils.forEach(({ m, n }, k) => {
+    coils.forEach(({ m, n, unchecked }, k) => {
       if (k < 0) add(RD, 'Pair coil — size unknown (choose the indoor model or pick a coil on the run)', n);
-      else add(RD, `Soft Drawn Copper — ${PAIR_COILS[k]}`, lengthsKnown ? Math.max(1, Math.ceil(m / 18)) : n, { note: lengthsKnown ? `${fmtM(m)} m of pipe run` : 'runs — set the scale for lengths' });
+      else add(RD, `Soft Drawn Copper — ${PAIR_COILS[k]}`, lengthsKnown ? Math.max(1, Math.ceil(m / 18)) : n, { note: `${lengthsKnown ? `${fmtM(m)} m of pipe run` : 'runs — set the scale for lengths'}${unchecked.size ? ` · confirm size in the unit manual: ${[...unchecked].join(', ')}` : ''}` });
     });
     trunks.forEach((m, colour) => add(RD, `Pipe Trunking — ${colour}`, Math.max(1, Math.ceil(m)), { note: 'metres' }));
     if (topUpKg > 0) add(RD, 'Refrigerant top-up (as specified)', Math.round(topUpKg * 100) / 100, { note: 'kg' });
@@ -2570,6 +2573,8 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
     runs.forEach(({ conn, metres }) => {
       if (conn.type !== 'pipe' || conn.existing) return;
       const label = `Pipe ${[conn.from.itemId, conn.to.itemId].map((id) => tags[id]).join(' → ')}`;
+      const pick = pipeCoil(conn);
+      if (pick.unchecked) out.push({ level: 'warn', group: 'Refrigerant', title: `${label}: confirm the pipe size`, detail: `${coilShort(pick.idx)} for ${pick.model} has not been checked against the maker's manual. Check it, then pick the coil on the run.`, connId: conn.id });
       if (!lengthsKnown || metres == null) {
         out.push({ level: 'info', group: 'Refrigerant', title: `${label}: length unknown`, detail: 'Set the scale to check pipe length and extra gas.', connId: conn.id });
         return;
@@ -2636,7 +2641,9 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
     if (conn.coil != null && conn.coil !== 'auto') return { idx: Number(conn.coil), auto: false };
     const unit = [conn.from.itemId, conn.to.itemId].map((id) => items.find((i) => i.id === id)).find((i) => i && (i.type === 'indoor' || i.type === 'splitindoor' || i.type === 'coilsection'));
     const idx = !unit ? undefined : unit.type === 'coilsection' ? actronPair(unit.spec?.model)?.pipe : UNIT_COIL[unit.spec?.model];
-    return { idx: idx ?? null, auto: true };
+    // unchecked = this size is still as the costing sheet had it, not read from the maker's document.
+    const model = unit && unit.type !== 'coilsection' && idx != null ? unit.spec.model : '';
+    return { idx: idx ?? null, auto: true, model, unchecked: !!model && !pipeSource(model) };
   }
 
   function equipmentText() {
@@ -6875,7 +6882,9 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
           {rightTab === 'selection' && !selected && selectedConn && isService(selectedConn) && (() => {
             const pipe = selectedConn.type === 'pipe';
             const power = selectedConn.type === 'power';
-            const auto = pipe ? pipeCoil({ ...selectedConn, coil: 'auto' }).idx : null;
+            const autoPick = pipe ? pipeCoil({ ...selectedConn, coil: 'auto' }) : null;
+            const auto = autoPick?.idx ?? null;
+            const usingAuto = selectedConn.coil == null || selectedConn.coil === 'auto';
             const m = selectedRun?.metres;
             const pc = pipe ? pipeCalc(selectedConn, m) : null;
             const numField = (label, key, placeholder, step = '0.5') => (
@@ -6922,6 +6931,17 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                         {PAIR_COILS.map((c, i) => <option key={c} value={i}>{c}</option>)}
                       </select>
                     </label>
+                    {usingAuto && autoPick.unchecked && (
+                      <div className="rounded-md border border-amber-500 bg-amber-50 px-2 py-1.5 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                        Not checked against the maker’s manual. Confirm the size before ordering, then pick the coil above.
+                      </div>
+                    )}
+                    {usingAuto && autoPick.model && !autoPick.unchecked && (
+                      <div className="text-[11px] text-muted-foreground">
+                        {`Size from ${pipeSource(autoPick.model)}.`}
+                        {PIPE_CHECKED[autoPick.model].note ? ` ${PIPE_CHECKED[autoPick.model].note}` : ''}
+                      </div>
+                    )}
                     <label className="flex flex-col gap-1 text-xs">
                       <span className="text-muted-foreground">Trunking</span>
                       <select value={selectedConn.trunking || 'None'} onChange={(event) => updateSelectedConnection({ trunking: event.target.value })} className="h-9 rounded-md border border-input bg-background px-2 text-sm">

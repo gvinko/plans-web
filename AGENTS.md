@@ -179,3 +179,10 @@ Owner: Gerad (Echo Air Conditioning). He's an HVAC sales and design engineer, no
 - Spec keys: `inlet`, `outs` ("3 outlets"), `o1`–`o6` size, `d1`–`d6` damper (Zone 1–8 / Manual damper / No damper), `cable`. Clip-in: `inlet`, `outlet`, `zone`, `cable`. Port ids `in`, `o1`–`o6` (clip-in `w` / `e`, so it cuts into a flex run like a zone motor).
 - Big body = three faces; a face takes one large outlet (14"/16") or a pair up to 12". `earOptions` only offers sizes that still fit and `earNormalize` shrinks extras to 12" when the count changes. The face layout is read from the E-BEAR 1 data sheet — check against the price book before changing.
 - Catalogue fields can now carry `def` (default value), `show(spec)` (hide in the panel) and `ear` (options from `earOptions`).
+
+## Refrigerant pipe sizes (17 Dec 2026)
+
+- `src/data/pipeSizing.js` came from the costing sheet and has wrong sizes in it. `src/data/pipeSources.js` lists the 37 models checked against the maker's document, with the page. Anything not in it is unchecked: the run panel, Checks and the equipment list say so. Never guess a size or fill one in from a sister model.
+- To check another model: read the size for that exact model in the maker's document, add it to `PIPE_CHECKED`, correct `pipeSizing.js`, then update `docs/pipe-size-sources.md` and `test/pipeSizing.test.mjs`.
+- Don't re-import the sheet's `Unit_Pipe_Sizing` tab: it would bring the errors back.
+- Drawings store a hand-picked coil as its position in `PAIR_COILS`. Never reorder that list; add new coils at the end.
