@@ -25,3 +25,6 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 }
 
 createRoot(document.getElementById('root')).render(<App />);
+
+const fontLink = document.getElementById('dp-geist');
+if (fontLink) fontLink.media = 'all';
