@@ -35,15 +35,16 @@ try {
   const saved = JSON.stringify({
     items: [
       ...pair(1, 'ARTH45KHTA 12.5kW High static Single Phase R32', 150), // was 1/4 x 3/8
-      ...pair(2, 'Daikin FDYAN100A-C2V 10.0kW Standard Single Phase', 400), // not checked
+      ...pair(2, 'Mitsubishi MSZ-AP71VGKD2 - 7.1kW AP Series', 400), // not checked
       ...pair(3, 'ARTH45KHTA 12.5kW High static Single Phase R32', 650), // coil picked by hand
+      ...pair(4, 'Mitsubishi PEA-M200YLAA 20.0kW Power Inverter (3Ph)', 900), // maker's 3/8 x 7/8 is not a coil: none filled in
     ],
-    connections: [run(1), run(2), run(3, { coil: 1 })], joins: [], sketch: [], scale: { pxPerM: 50 },
+    connections: [run(1), run(2), run(3, { coil: 1 }), run(4)], joins: [], sketch: [], scale: { pxPerM: 50 },
   });
   await store(saved);
   await page.reload();
   await open();
-  await page.locator('path[stroke="#7c2d12"]').nth(2).waitFor();
+  await page.locator('path[stroke="#7c2d12"]').nth(3).waitFor();
 
   const labels = (await page.locator('svg text').allTextContents()).map((t) => t.trim());
   const sizes = labels.filter((t) => /^\d\/\d"x\d\/\d"/.test(t)).map((t) => t.split(' ')[0]).sort();
@@ -62,7 +63,11 @@ try {
   if (process.env.DP_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.DP_EVIDENCE_DIR}/pipe-unchecked.png` });
   await pick(2);
   assert.doesNotMatch(await text(), /Not checked against the maker|Size from Fujitsu/);
-  console.log('PASS: the run panel names the source, or says the size is not checked');
+  await pick(3);
+  assert.match(await text(), /No coil filled in\. Mitsubishi Electric.*: 3\/8 x 7\/8\..*25\.4 mm/s);
+  assert.doesNotMatch(await text(), /Not checked against the maker/);
+  if (process.env.DP_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.DP_EVIDENCE_DIR}/pipe-no-coil.png` });
+  console.log('PASS: the run panel names the source, says the size is not checked, or says why no coil is filled in');
 
   await page.keyboard.press('Escape');
   await page.mouse.click(5, 1040);
@@ -71,7 +76,8 @@ try {
   for (let i = 0; i < await tabs.count(); i++) { await tabs.nth(i).click().catch(() => {}); seen.push(await text()); }
   const all = seen.join('\n');
   assert.equal((all.match(/: confirm the pipe size/g) || []).length > 0, true, 'Checks lists the unchecked size');
-  assert.match(all, /confirm size in the unit manual: FDYAN100A/);
+  assert.match(all, /confirm size in the unit manual: MSZ-AP71VGKD2/);
+  assert.match(all, /Pair coil — size unknown/);
   console.log('PASS: Checks and the equipment list ask for the unchecked size to be confirmed');
   assert.deepEqual(errors, []);
 } finally { await browser.close(); }
