@@ -96,8 +96,8 @@ test('where no coil matches the maker, no coil is filled in and the reason is re
 
 test('every checked model has a source, and its mm sizes match the coil the app picks', () => {
   const inch = { 6.35: '1/4', 9.52: '3/8', 12.7: '1/2', 15.88: '5/8', 19.05: '3/4', 22.22: '7/8', 25.4: '1' };
-  const web = ['fgComfort', 'fgLifestyleNext', 'fgAssist'];
-  assert.equal(Object.keys(PIPE_CHECKED).length, 118);
+  const web = ['fgComfort', 'fgLifestyleNext', 'fgAssist', 'meAP'];
+  assert.equal(Object.keys(PIPE_CHECKED).length, 125);
   for (const [model, c] of Object.entries(PIPE_CHECKED)) {
     if (c.noCoil) assert.equal(UNIT_COIL[model], null, model);
     else assert.equal(size(model), `${inch[c.liquid]} x ${inch[c.gas]}`, model);
@@ -107,12 +107,12 @@ test('every checked model has a source, and its mm sizes match the coil the app 
   }
 });
 
-test('the other 114 models are flagged as unchecked and their sizes are untouched', () => {
+test('the other 107 models are flagged as unchecked and their sizes are untouched', () => {
   const rest = Object.entries(UNIT_COIL).filter(([model]) => !pipeSource(model) && !PIPE_WITHHELD[model]);
-  assert.equal(rest.length, 114);
-  // Fingerprint of those 114 names and sizes; each is exactly as on main 091086e (checked 18 Dec 2026).
+  assert.equal(rest.length, 107);
+  // Fingerprint of those 107 names and sizes; each is exactly as on main 091086e (checked 18 Dec 2026).
   // When a model is checked, add it to PIPE_CHECKED and update this and the count.
-  assert.equal(createHash('sha256').update(JSON.stringify(rest)).digest('hex'), 'f4db0d05169b158757682a3c3fc58f71ad65495a1d67426314fcbdb70e8aa01d');
+  assert.equal(createHash('sha256').update(JSON.stringify(rest)).digest('hex'), 'f117e10cf6cb04b53fd970f13aae9fdea252ac219dd8a2269164e4c579ad752b');
 });
 
 test('saved drawings still open on the same coils and model names', () => {
@@ -123,4 +123,14 @@ test('saved drawings still open on the same coils and model names', () => {
 
 test('an unknown, blank or odd model name has no source', () => {
   for (const m of [undefined, null, '', 'toString', 'ARTH99']) assert.equal(pipeSource(m), '');
+});
+
+test('Mitsubishi MSZ-AP sizes from the maker’s spec table (18 Dec, evening): 42, 60, 71 and 80 corrected', () => {
+  const want = { 25: '1/4 x 3/8', 35: '1/4 x 3/8', 42: '1/4 x 3/8', 50: '1/4 x 1/2', 60: '1/4 x 1/2', 71: '1/4 x 1/2', 80: '1/4 x 1/2' };
+  for (const [n, sz] of Object.entries(want)) {
+    const model = Object.keys(UNIT_COIL).find((m) => m.startsWith(`Mitsubishi MSZ-AP${n}VGKD2`));
+    assert.equal(size(model), sz, model);
+    assert.ok(pipeSource(model));
+  }
+  assert.equal(pipeSource('Mitsubishi MSZ-AP20VGD2 - 2.0kW AP Series'), '', 'not on the maker’s page, so still unchecked');
 });

@@ -9,6 +9,7 @@ export const PIPE_DOCS = {
   daikinDucted: { maker: 'Daikin Australia', title: 'Ducted Systems brochure PCDUAU0126 (2024-2025); table pages read as images because the text copy merges cells', url: 'https://theairstore.com.au/wp-content/uploads/2024/01/Daikin-Ducted-Systems-PCDUAU0126.pdf' },
   meDucted: { maker: 'Mitsubishi Electric Australia', title: 'Ducted brochure DUCTED_BRO_AUG_2026', url: 'https://www.mitsubishielectric.com.au/wp-content/uploads/2026/08/Ducted-Air-Conditioning-Brochure-2026-08.pdf' },
   fgLifestyleNext: { maker: 'Fujitsu General', title: 'Lifestyle Next Range specifications (web page)', url: 'https://www.generalairstage.com.au/residential-products/single-room-solutions/wall-mounted/lifestyle-next-range' },
+  meAP: { maker: 'Mitsubishi Electric Australia', title: 'MSZ-AP Series product page, Specifications table, Piping rows (web page)', url: 'https://www.mitsubishielectric.com.au/product/msz-ap25-80vgd-split-system-air-conditioner/' },
   fgAssist: { maker: 'Fujitsu General', title: 'General Assist technical reference, ARTG30/36/45LHTA with AOTG30/36/45LBTC (from the Design & Technical Manual)', url: 'https://assist.generalairstage.com.au/support/solutions/articles/6000238517-artg30lhta-aotg30lbtc-service-manual' },
 };
 
@@ -20,6 +21,13 @@ const NO_COIL = 'This size is not one of the pair coils in the list, so the app 
 
 // model name in the app -> the maker's exact models, copper outside diameter in mm, and the page.
 export const PIPE_CHECKED = {
+  "Mitsubishi MSZ-AP25VGKD2 - 2.5kW AP Series": { indoor: 'MSZ-AP25VGKD2', outdoor: 'MUZ-AP25VGD2', liquid: 6.35, gas: 9.52, doc: 'meAP', page: null },
+  "Mitsubishi MSZ-AP35VGKD2 - 3.5kW AP Series": { indoor: 'MSZ-AP35VGKD2', outdoor: 'MUZ-AP35VGD2', liquid: 6.35, gas: 9.52, doc: 'meAP', page: null },
+  "Mitsubishi MSZ-AP42VGKD2 - 4.2kW AP Series": { indoor: 'MSZ-AP42VGKD2', outdoor: 'MUZ-AP42VGD2', liquid: 6.35, gas: 9.52, doc: 'meAP', page: null },
+  "Mitsubishi MSZ-AP50VGKD2 - 5.0kW AP Series": { indoor: 'MSZ-AP50VGKD2', outdoor: 'MUZ-AP50VGD2', liquid: 6.35, gas: 12.7, doc: 'meAP', page: null },
+  "Mitsubishi MSZ-AP60VGKD2 - 6.0kW AP Series": { indoor: 'MSZ-AP60VGKD2', outdoor: 'MUZ-AP60VGD2', liquid: 6.35, gas: 12.7, doc: 'meAP', page: null },
+  "Mitsubishi MSZ-AP71VGKD2 - 7.1kW AP Series": { indoor: 'MSZ-AP71VGKD2', outdoor: 'MUZ-AP71VGD2', liquid: 6.35, gas: 12.7, doc: 'meAP', page: null },
+  "Mitsubishi MSZ-AP80VGKD2 - 7.8kW AP Series": { indoor: 'MSZ-AP80VGKD2', outdoor: 'MUZ-AP80VGD2', liquid: 6.35, gas: 12.7, doc: 'meAP', page: null },
   "Lifefstyle ASTG09KMTC - 2.5kW R32": { indoor: 'ASTG09KMTC', outdoor: 'AOTG09KMTC', liquid: 6.35, gas: 9.52, doc: 'fgLifestyle', page: 10 },
   "Lifefstyle ASTG12KMTC - 3.5kW R32": { indoor: 'ASTG12KMTC', outdoor: 'AOTG12KMTC', liquid: 6.35, gas: 9.52, doc: 'fgLifestyle', page: 10 },
   "Lifefstyle ASTH18KMTD - 5kW R32": { indoor: 'ASTH18KMTD', outdoor: 'AOTH18KMTD', liquid: 6.35, gas: 12.7, doc: 'fgLifestyle', page: 10 },
@@ -58,10 +66,10 @@ export const PIPE_CHECKED = {
   "Actron Advance CRV17BS / EVV17BS - 17.0kW (1Ph)": { indoor: 'EVV17BS', outdoor: 'CRV17BS', liquid: 9.52, gas: 19.05, doc: 'actronAdvB', page: 51 },
   "Actron Advance CRV17BT / EVV17BS - 17.0kW (3Ph)": { indoor: 'EVV17BS', outdoor: 'CRV17BT', liquid: 9.52, gas: 19.05, doc: 'actronAdvB', page: 51 },
   // Read 18 December 2026.
-  "Lifefstyle ASTH22KMTD - 6kW R32": { indoor: 'ASTH22KMTD', outdoor: '', liquid: 6.35, gas: 12.7, doc: 'fgLifestyleNext', page: null },
-  "Lifefstyle ASTH24KMTD - 7.1kW R32": { indoor: 'ASTH24KMTD', outdoor: '', liquid: 6.35, gas: 12.7, doc: 'fgLifestyleNext', page: null },
-  "Lifefstyle ASTH30KMTD - 8.5kW R32": { indoor: 'ASTH30KMTD', outdoor: '', liquid: 9.52, gas: 15.88, doc: 'fgLifestyleNext', page: null },
-  "Lifefstyle ASTH34KMTD - 9.5kW R32": { indoor: 'ASTH34KMTD', outdoor: '', liquid: 9.52, gas: 15.88, doc: 'fgLifestyleNext', page: null },
+  "Lifefstyle ASTH22KMTD - 6kW R32": { indoor: 'ASTH22KMTD', outdoor: '', liquid: 6.35, gas: 12.7, doc: 'fgLifestyle', page: 11 },
+  "Lifefstyle ASTH24KMTD - 7.1kW R32": { indoor: 'ASTH24KMTD', outdoor: '', liquid: 6.35, gas: 12.7, doc: 'fgLifestyle', page: 11 },
+  "Lifefstyle ASTH30KMTD - 8.5kW R32": { indoor: 'ASTH30KMTD', outdoor: '', liquid: 9.52, gas: 15.88, doc: 'fgLifestyle', page: 11 },
+  "Lifefstyle ASTH34KMTD - 9.5kW R32": { indoor: 'ASTH34KMTD', outdoor: '', liquid: 9.52, gas: 15.88, doc: 'fgLifestyle', page: 11 },
   "Comfort ASTH12KNCA - 3.4kW R32": { indoor: 'ASTH12KNCA', outdoor: '', liquid: 6.35, gas: 9.52, doc: 'fgComfort', page: null },
   "Comfort ASTH14KNCA - 4.2kW R32": { indoor: 'ASTH14KNCA', outdoor: '', liquid: 6.35, gas: 9.52, doc: 'fgComfort', page: null },
   "Comfort ASTH18KNTA - 5kW R32": { indoor: 'ASTH18KNTA', outdoor: '', liquid: 6.35, gas: 12.7, doc: 'fgComfort', page: null },

@@ -383,3 +383,20 @@ PEA-M200 and PEA-M250: Mitsubishi requires a 25.4 mm (1 in) gas line at 50 m or 
 - The app's "PEA-M…YGAA / YHAA / YLAA" names are not Mitsubishi indoor codes. Mitsubishi lists PEA-M…GAA / HAA / LAA with a three-phase PUZ-ZM…YKA outdoor unit. Every outdoor unit listed for each indoor unit takes the same pipe, so the size holds.
 - Left unchecked because the code does not match the maker's: SEZ-M…DA3 (Mitsubishi lists SEZ-M…DA(L); its SEZ-M60 is 1/4 x 5/8, the app has 1/4 x 1/2), ARTG72LATU and ARTG90LATU (Fujitsu lists ARTC72/90LATU at 1/2 x 1), Actron CRV210T and CRV240T.
 - Not found in any maker document: Daikin underfloor FDYUA / FDYUAN, and Actron UltraSlim gas sizes model by model.
+
+---
+
+# 18 December 2026, evening: Mitsubishi MSZ-AP
+
+Read from Mitsubishi Electric Australia's MSZ-AP product page, Specifications tab, rows "Piping: Diameter [Liquid/Gas]" and "Max. Length/Height", for MSZ-AP…VGKD2 with MUZ-AP…VGD2. Now 125 of 233 models are checked, 51 are corrected, 5 have no coil filled in, and 107 are still unchecked and flagged, exactly as on `main`.
+
+| Indoor | Outdoor | Was | Maker | Liquid / gas mm | Limits |
+| --- | --- | --- | --- | --- | --- |
+| MSZ-AP42VGKD2 | MUZ-AP42VGD2 | 1/4 x 1/2 | 1/4 x 3/8 | 6.35 / 9.52 | 20 m / 12 m |
+| MSZ-AP60VGKD2 | MUZ-AP60VGD2 | 1/4 x 5/8 | 1/4 x 1/2 | 6.35 / 12.70 | 30 m / 15 m |
+| MSZ-AP71VGKD2 | MUZ-AP71VGD2 | 3/8 x 5/8 | 1/4 x 1/2 | 6.35 / 12.70 | 30 m / 15 m |
+| MSZ-AP80VGKD2 | MUZ-AP80VGD2 | 3/8 x 5/8 | 1/4 x 1/2 | 6.35 / 12.70 | 30 m / 15 m |
+
+Already right: MSZ-AP25 and 35 (1/4 x 3/8, 20 m / 12 m) and MSZ-AP50 (1/4 x 1/2, 20 m / 12 m). MSZ-AP20VGD2 is not on the maker's page and stays unchecked.
+
+Lifestyle ASTH22, 24, 30 and 34 KMTD now cite the Lifestyle Range brochure, page 11 (read from the page), instead of the web page. Their sizes are unchanged.
