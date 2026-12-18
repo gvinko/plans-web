@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { PAIR_COILS, UNIT_COIL } from '../src/data/pipeSizing.js';
-import { PIPE_CHECKED, PIPE_DOCS, pipeSource } from '../src/data/pipeSources.js';
+import { PIPE_CHECKED, PIPE_DOCS, PIPE_WITHHELD, pipeSource } from '../src/data/pipeSources.js';
 
 const size = (model) => PAIR_COILS[UNIT_COIL[model]].split(' - ')[0].replace(/'/g, '');
 
@@ -37,23 +37,82 @@ test('the 19 corrected models give the size in the maker’s document', () => {
   }
 });
 
-test('every checked model has a source, and its mm sizes match the coil the app picks', () => {
-  const inch = { 6.35: '1/4', 9.52: '3/8', 12.7: '1/2', 15.88: '5/8', 19.05: '3/4' };
-  assert.equal(Object.keys(PIPE_CHECKED).length, 37);
-  for (const [model, c] of Object.entries(PIPE_CHECKED)) {
-    assert.equal(size(model), `${inch[c.liquid]} x ${inch[c.gas]}`, model);
-    assert.ok(PIPE_DOCS[c.doc]?.maker && PIPE_DOCS[c.doc].url.startsWith('https://'), model);
-    assert.ok(c.indoor, model);
-    assert.ok(c.page > 0 || c.doc === 'fgComfort', `${model} has a page number`); // a web page has none
+// Corrected 18 Dec 2026. Typed here from the makers' pages, not read from pipeSources.js.
+const CORRECTED_2 = {
+  'Lifefstyle ASTH22KMTD - 6kW R32': '1/4 x 1/2',
+  'Lifefstyle ASTH24KMTD - 7.1kW R32': '1/4 x 1/2',
+  'Comfort ASTH24KNTA - 7.1kW R32': '1/4 x 1/2',
+  'Comfort ASTH30KNTA - 8.5kW R32': '3/8 x 5/8',
+  'ARTH24KMTAP-HP 7.1kW Mid Static Slimline (HP) R32': '1/4 x 1/2',
+  'ARTH30KMTAP-HP 8.5kW Mid Static Slimline (HP) R32': '3/8 x 5/8',
+  'Fujitsu ARTG36LHTA 10.5kW Single Phase R410a (OLD STOCK)': '3/8 x 5/8',
+  'Fujitsu ARTG45LHTA 12.5kW Single Phase R410a (OLD STOCK)': '3/8 x 5/8',
+  'Fujitsu ARTG45LHTAC COMPACT 12.5kW Single Phase R410a (OLD STOCK)': '3/8 x 5/8',
+  'Daikin FDYAN85A-C2V 8.5kW Standard Single Phase': '3/8 x 5/8',
+  'Daikin FDYAN125A-C2V 12.5kW Standard Single Phase': '3/8 x 5/8',
+  'Daikin FDYAN160A-C2V 15.5kW Standard Single Phase': '3/8 x 5/8',
+  'Daikin FDYAN85A-C2Y 8.5kW Standard 3 Phase': '3/8 x 5/8',
+  'Daikin FDYAN125A-C2Y 12.5kW Standard 3 Phase': '3/8 x 5/8',
+  'Daikin FDYAN160A-C2Y 15.5kW Standard 3 Phase': '3/8 x 5/8',
+  'Daikin FDYA85A9-C2V 8.5kW Premium Single Phase': '3/8 x 5/8',
+  'Daikin FDYA125A9-C2V 12.5kW Premium Single Phase': '3/8 x 5/8',
+  'Daikin FDYA160A9-C2V 16.0kW Premium Single Phase': '3/8 x 5/8',
+  'Daikin FBA85B-CC2V 8.5kW Slimline Single Phase': '3/8 x 5/8',
+  'Daikin FBA85B-CC2Y 8.5kW Slimline 3 Phase': '3/8 x 5/8',
+  'Daikin FBA85B-VC2V 8.5kW Premium Slimline Single Phase': '3/8 x 5/8',
+  'Daikin FBA125B-VF2V 12.5kW Premium Slimline Single Phase': '3/8 x 5/8',
+  'Daikin FBA85B-VC2Y 8.5kW Premium Slimline 3 Phase': '3/8 x 5/8',
+  'Daikin FBA125B-VF2Y 12.5kW Premium Slimline 3 Phase': '3/8 x 5/8',
+  'Daikin FDYBA71A-G2V 7.1kW Bulkhead Ducted': '1/4 x 1/2',
+  'Mitsubishi PEAD-M60JAAD 6.0kW Low Profile Ducted (1Ph)': '1/4 x 5/8',
+  'Mitsubishi PEA-M125YGAA 12.5kW Power Inverter (3Ph)': '3/8 x 5/8',
+  'Mitsubishi PEA-M160YHAA 16.0kW Power Inverter (3Ph)': '3/8 x 3/4',
+};
+// The maker's size is not one of the coils (or only half known): the app must fill in nothing.
+const NO_SIZE = [
+  'Fujitsu ARTG65LHTA 18kW 3 Phase R410a', // 1/2 x 1
+  'Mitsubishi PEA-M200YLAA 20.0kW Power Inverter (3Ph)', // 3/8 x 7/8
+  'Mitsubishi PEA-M250YLAA 24.5kW Power Inverter (3Ph)', // 1/2 x 7/8
+  'Actron Advance CRV19BT / EVV19BS - 19.0kW (3Ph)', // 3/8 x 7/8
+  'Actron UltraSlim LRC100 / LRE100 - 10.5kW', // 3/8 liquid; gas not stated per model
+];
+
+test('the 28 models corrected on 18 Dec give the size in the maker’s document', () => {
+  assert.equal(Object.keys(CORRECTED_2).length, 28);
+  for (const [model, want] of Object.entries(CORRECTED_2)) {
+    assert.equal(size(model), want, model);
+    assert.ok(pipeSource(model), `${model} has a source`);
   }
 });
 
-test('the other 196 models are flagged as unchecked and their sizes are untouched', () => {
-  const rest = Object.entries(UNIT_COIL).filter(([model]) => !pipeSource(model));
-  assert.equal(rest.length, 196);
-  // Fingerprint of those 196 names and sizes as they were before the correction (main 091086e).
+test('where no coil matches the maker, no coil is filled in and the reason is recorded', () => {
+  for (const model of NO_SIZE) {
+    assert.ok(Object.hasOwn(UNIT_COIL, model), `${model} still listed, so saved drawings keep the name`);
+    assert.equal(UNIT_COIL[model], null, model);
+    assert.ok(PIPE_CHECKED[model]?.noCoil || PIPE_WITHHELD[model], model);
+  }
+  assert.equal(Object.values(UNIT_COIL).filter((v) => v === null).length, NO_SIZE.length);
+});
+
+test('every checked model has a source, and its mm sizes match the coil the app picks', () => {
+  const inch = { 6.35: '1/4', 9.52: '3/8', 12.7: '1/2', 15.88: '5/8', 19.05: '3/4', 22.22: '7/8', 25.4: '1' };
+  const web = ['fgComfort', 'fgLifestyleNext', 'fgAssist'];
+  assert.equal(Object.keys(PIPE_CHECKED).length, 118);
+  for (const [model, c] of Object.entries(PIPE_CHECKED)) {
+    if (c.noCoil) assert.equal(UNIT_COIL[model], null, model);
+    else assert.equal(size(model), `${inch[c.liquid]} x ${inch[c.gas]}`, model);
+    assert.ok(PIPE_DOCS[c.doc]?.maker && PIPE_DOCS[c.doc].url.startsWith('https://'), model);
+    assert.ok(c.indoor, model);
+    assert.ok(c.page > 0 || web.includes(c.doc), `${model} has a page number`); // a web page has none
+  }
+});
+
+test('the other 114 models are flagged as unchecked and their sizes are untouched', () => {
+  const rest = Object.entries(UNIT_COIL).filter(([model]) => !pipeSource(model) && !PIPE_WITHHELD[model]);
+  assert.equal(rest.length, 114);
+  // Fingerprint of those 114 names and sizes; each is exactly as on main 091086e (checked 18 Dec 2026).
   // When a model is checked, add it to PIPE_CHECKED and update this and the count.
-  assert.equal(createHash('sha256').update(JSON.stringify(rest)).digest('hex'), '11c56637fabc3ca0942776a6a080cfdacc1999d54e148e75a2f86a617793e9d8');
+  assert.equal(createHash('sha256').update(JSON.stringify(rest)).digest('hex'), 'f4db0d05169b158757682a3c3fc58f71ad65495a1d67426314fcbdb70e8aa01d');
 });
 
 test('saved drawings still open on the same coils and model names', () => {

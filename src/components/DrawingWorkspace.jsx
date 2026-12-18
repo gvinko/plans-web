@@ -18,7 +18,7 @@ import { DUCTED_MODELS } from '@/data/ductedModels';
 import { unitDims } from '@/data/unitDims';
 import { SPLIT_MODELS } from '@/data/splitModels';
 import { PAIR_COILS, UNIT_COIL } from '@/data/pipeSizing';
-import { PIPE_CHECKED, pipeSource } from '@/data/pipeSources';
+import { PIPE_CHECKED, PIPE_WITHHELD, pipeSource } from '@/data/pipeSources';
 import AutoLayoutDialog from '@/components/AutoLayoutDialog';
 import { CLIMATES, DEFAULT_CLIMATE, ROOM_TYPES, ORIENTS, SHADING, CEILINGS, WALLS, GLAZING, calcRoomLoad } from '@/lib/heatLoad';
 import { buildLayout } from '@/lib/autoLayout';
@@ -2637,13 +2637,20 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
   }
 
   // Pair coil for a pipe run: manual pick, else from the indoor unit's model.
+  function inchOf(mm) {
+    return { 6.35: '1/4', 9.52: '3/8', 12.7: '1/2', 15.88: '5/8', 19.05: '3/4', 22.22: '7/8', 25.4: '1' }[mm] || `${mm} mm`;
+  }
+
   function pipeCoil(conn) {
     if (conn.coil != null && conn.coil !== 'auto') return { idx: Number(conn.coil), auto: false };
     const unit = [conn.from.itemId, conn.to.itemId].map((id) => items.find((i) => i.id === id)).find((i) => i && (i.type === 'indoor' || i.type === 'splitindoor' || i.type === 'coilsection'));
     const idx = !unit ? undefined : unit.type === 'coilsection' ? actronPair(unit.spec?.model)?.pipe : UNIT_COIL[unit.spec?.model];
     // unchecked = this size is still as the costing sheet had it, not read from the maker's document.
     const model = unit && unit.type !== 'coilsection' && idx != null ? unit.spec.model : '';
-    return { idx: idx ?? null, auto: true, model, unchecked: !!model && !pipeSource(model) };
+    // held = the maker's size is known (or part known) but no coil in the list matches, so none is filled in.
+    const name = unit && unit.type !== 'coilsection' ? unit.spec?.model : '';
+    const held = idx == null && name ? (PIPE_CHECKED[name]?.noCoil ? `${pipeSource(name)}: ${inchOf(PIPE_CHECKED[name].liquid)} x ${inchOf(PIPE_CHECKED[name].gas)}. ${PIPE_CHECKED[name].note}` : PIPE_WITHHELD[name] || '') : '';
+    return { idx: idx ?? null, auto: true, model, unchecked: !!model && !pipeSource(model), held };
   }
 
   function equipmentText() {
@@ -6934,6 +6941,11 @@ export default function DrawingWorkspace({ page, project, onSave, onSaveProject,
                     {usingAuto && autoPick.unchecked && (
                       <div className="rounded-md border border-amber-500 bg-amber-50 px-2 py-1.5 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
                         Not checked against the maker’s manual. Confirm the size before ordering, then pick the coil above.
+                      </div>
+                    )}
+                    {usingAuto && autoPick.held && (
+                      <div className="rounded-md border border-amber-500 bg-amber-50 px-2 py-1.5 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                        {`No coil filled in. ${autoPick.held}`}
                       </div>
                     )}
                     {usingAuto && autoPick.model && !autoPick.unchecked && (

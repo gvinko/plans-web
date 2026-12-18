@@ -268,3 +268,118 @@ Seven more agree with the maker: ASTH30KMTD, ASTH34KMTD, ASTH12KNCA, ASTH14KNCA,
 | Actron UltraSlim URC125 / LRE125 - 12.9kW | 3/8 x 5/8 |
 | Actron UltraSlim URC140 / LRE140 - 14.0kW | 3/8 x 5/8 |
 | Actron UltraSlim LRC170 / LRE170 - 17.0kW | 3/8 x 3/4 |
+
+---
+
+# 18 December 2026: 81 more checked
+
+Read again from each document itself on 18 December 2026. Daikin's table pages were read as page images, because the text copy merges cells across model columns. Now 118 of 233 models are checked, 47 are corrected, 5 have no coil filled in, and 114 are still unchecked and flagged.
+
+## Corrected (28)
+
+| Indoor | Outdoor | Was | Maker | Liquid / gas mm | Document | Page |
+| --- | --- | --- | --- | --- | --- | --- |
+| ASTH22KMTD | — | 3/8 x 5/8 | 1/4 x 1/2 | 6.35 / 12.7 | Fujitsu Lifestyle Next web page | web |
+| ASTH24KMTD | — | 3/8 x 5/8 | 1/4 x 1/2 | 6.35 / 12.7 | Fujitsu Lifestyle Next web page | web |
+| ASTH24KNTA | — | 1/4 x 5/8 | 1/4 x 1/2 | 6.35 / 12.7 | Fujitsu Comfort web page | web |
+| ASTH30KNTA | — | 1/4 x 1/2 | 3/8 x 5/8 | 9.52 / 15.88 | Fujitsu Comfort web page | web |
+| ARTH24KMTAP-HP | AOTH24KCTA | 3/8 x 5/8 | 1/4 x 1/2 | 6.35 / 12.7 | Fujitsu FGADUCTED09/23 | 23 |
+| ARTH30KMTAP-HP | AOTH30KCTA | 1/4 x 1/2 | 3/8 x 5/8 | 9.52 / 15.88 | Fujitsu FGADUCTED09/23 | 23 |
+| ARTG36LHTA | AOTG36LBTC | 1/4 x 1/2 | 3/8 x 5/8 | 9.52 / 15.88 | Fujitsu General Assist (ARTG30-45LHTA manual) | web |
+| ARTG45LHTA | AOTG45LBTC | 1/4 x 3/8 | 3/8 x 5/8 | 9.52 / 15.88 | Fujitsu General Assist (ARTG30-45LHTA manual) | web |
+| ARTG45LHTA | AOTG45LBTC | 1/4 x 3/8 | 3/8 x 5/8 | 9.52 / 15.88 | Fujitsu General Assist (ARTG30-45LHTA manual) | web |
+| FDYAN85AV1 | RZA85C2V1 | 1/4 x 1/2 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 26 |
+| FDYAN125AV1 | RZA125C2V1 | 1/4 x 3/8 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 26 |
+| FDYAN160AV1 | RZA160C2V1 | 1/4 x 1/2 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 26 |
+| FDYAN85AV1 | RZA85C2Y1 | 1/4 x 1/2 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 27 |
+| FDYAN125AV1 | RZA125C2Y1 | 1/4 x 3/8 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 27 |
+| FDYAN160AV1 | RZA160C2Y1 | 1/4 x 1/2 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 27 |
+| FDYA85AV19 | RZAS85C2V1 | 1/4 x 1/2 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 24 |
+| FDYA125AV19 | RZAS125C2V1 | 1/4 x 3/8 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 24 |
+| FDYA160AV19 | RZAS160C2V1 | 1/4 x 1/2 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 24 |
+| FBA85BVMA | RZAC85C2V1 | 1/4 x 1/2 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 28 |
+| FBA85BVMA | RZAC85C2Y1 | 1/4 x 1/2 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 29 |
+| FBA85BVMA | RZAV85C2V1 | 1/4 x 1/2 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 28 |
+| FBA125BVMA | RZAV125F2V1 | 1/4 x 3/8 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 28 |
+| FBA85BVMA | RZAV85C2Y1 | 1/4 x 1/2 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 29 |
+| FBA125BVMA | RZAV125F2Y1 | 1/4 x 3/8 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 29 |
+| FDYBA71AV1 | RZAC71G2V1 | 3/8 x 5/8 | 1/4 x 1/2 | 6.35 / 12.7 | Daikin PCDUAU0126 | 30 |
+| PEAD-M60JAAD | SUZ-M60VAD2-A | 1/4 x 1/2 | 1/4 x 5/8 | 6.35 / 15.88 | Mitsubishi DUCTED_BRO_AUG_2026 | 26 |
+| PEA-M125GAA | PUZ-ZM125YKA2-A | 1/4 x 3/8 | 3/8 x 5/8 | 9.52 / 15.88 | Mitsubishi DUCTED_BRO_AUG_2026 | 28 |
+| PEA-M160HAA | PUZ-ZM160YKA | 1/4 x 1/2 | 3/8 x 3/4 | 9.52 / 19.05 | Mitsubishi DUCTED_BRO_AUG_2026 | 30 |
+
+The six "waiting for approval" models above are included, after re-reading their pages: ASTH22KMTD, ASTH24KMTD, ASTH24KNTA, ASTH30KNTA, ARTH24KMTAP-HP and ARTH30KMTAP-HP. Both HP units allow a second size on Fujitsu's quick reference; the run panel says so.
+
+## No coil filled in (5)
+
+The maker's size is not one of the five pair coils, so the app now leaves the size blank and asks. It used to fill in a wrong one.
+
+| Indoor | Outdoor | Was | Maker | Liquid / gas mm | Document | Page |
+| --- | --- | --- | --- | --- | --- | --- |
+| ARTG65LHTA | AOTG65LRLA | 3/8 x 3/4 | 1/2 x 1 | 12.7 / 25.4 | Fujitsu FGADUCTED09/23 | 27 |
+| PEA-M200LAA | PUZ-ZM200YKA | 3/8 x 3/4 | 3/8 x 7/8 | 9.52 / 22.22 | Mitsubishi DUCTED_BRO_AUG_2026 | 31 |
+| PEA-M250LAA | PUZ-ZM250YKA | 1/4 x 1/2 | 1/2 x 7/8 | 12.7 / 22.22 | Mitsubishi DUCTED_BRO_AUG_2026 | 31 |
+| EVV19BS | CRV19BT | 3/8 x 3/4 | 3/8 x 7/8 | 9.52 / 22.22 | ActronAir 0525-137 Ver. 8 | 51 |
+| LRE100 | LRC100 | 1/4 x 1/2 | 3/8 liquid; gas 5/8 or 3/4, not stated per model | 9.52 / ? | ActronAir UltraSlim 2 Technical Selection Data 9590-0023-01 Ver. 4 | 26-27 |
+
+PEA-M200 and PEA-M250: Mitsubishi requires a 25.4 mm (1 in) gas line at 50 m or longer.
+
+## Already right (49)
+
+| Indoor | Outdoor | Was | Maker | Liquid / gas mm | Document | Page |
+| --- | --- | --- | --- | --- | --- | --- |
+| ASTH30KMTD | — | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Fujitsu Lifestyle Next web page | web |
+| ASTH34KMTD | — | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Fujitsu Lifestyle Next web page | web |
+| ASTH12KNCA | — | 1/4 x 3/8 | 1/4 x 3/8 | 6.35 / 9.52 | Fujitsu Comfort web page | web |
+| ASTH14KNCA | — | 1/4 x 3/8 | 1/4 x 3/8 | 6.35 / 9.52 | Fujitsu Comfort web page | web |
+| ASTH18KNTA | — | 1/4 x 1/2 | 1/4 x 1/2 | 6.35 / 12.7 | Fujitsu Comfort web page | web |
+| ASTH22KNTA | — | 1/4 x 1/2 | 1/4 x 1/2 | 6.35 / 12.7 | Fujitsu Comfort web page | web |
+| ASTH34KNTA | — | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Fujitsu Comfort web page | web |
+| ARTG30LHTA | AOTG30LBTC | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Fujitsu General Assist (ARTG30-45LHTA manual) | web |
+| FDYAN50AV1 | RZA50C2V1 | 1/4 x 1/2 | 1/4 x 1/2 | 6.35 / 12.7 | Daikin PCDUAU0126 | 26 |
+| FDYAN60AV1 | RZA60C2V1 | 1/4 x 1/2 | 1/4 x 1/2 | 6.35 / 12.7 | Daikin PCDUAU0126 | 26 |
+| FDYAN71AV1 | RZA71C2V1 | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 26 |
+| FDYAN100AV1 | RZA100C2V1 | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 26 |
+| FDYAN140AV1 | RZA140C2V1 | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 26 |
+| FDYAN71AV1 | RZA71C2Y1 | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 27 |
+| FDYAN100AV1 | RZA100C2Y1 | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 27 |
+| FDYAN140AV1 | RZA140C2Y1 | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 27 |
+| FDYA71AV19 | RZAS71C2V1 | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 24 |
+| FDYA100AV19 | RZAS100C2V1 | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 24 |
+| FDYA140AV19 | RZAS140C2V1 | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 24 |
+| FDYA180AV1 | RZAS180DV1 | 3/8 x 3/4 | 3/8 x 3/4 | 9.52 / 19.05 | Daikin PCDUAU0126 | 24 |
+| FDYA180AV1 | RZAS180DY1 | 3/8 x 3/4 | 3/8 x 3/4 | 9.52 / 19.05 | Daikin PCDUAU0126 | 25 |
+| FDYA200AV1 | RZAS200DY1 | 3/8 x 3/4 | 3/8 x 3/4 | 9.52 / 19.05 | Daikin PCDUAU0126 | 25 |
+| FBA71BVMA | RZAC71C2V1 | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 28 |
+| FBA50BAVMA | RZAV50C2V1 | 1/4 x 1/2 | 1/4 x 1/2 | 6.35 / 12.7 | Daikin PCDUAU0126 | 28 |
+| FBA60BAVMA | RZAV60C2V1 | 1/4 x 1/2 | 1/4 x 1/2 | 6.35 / 12.7 | Daikin PCDUAU0126 | 28 |
+| FBA71BVMA | RZAV71C2V1 | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 28 |
+| FBA100BVMA | RZAV100F2V1 | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 28 |
+| FBA140BVMA | RZAV140F2V1 | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 28 |
+| FBA71BVMA | RZAV71C2Y1 | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 29 |
+| FBA100BVMA | RZAV100F2Y1 | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 29 |
+| FBA140BVMA | RZAV140F2Y1 | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Daikin PCDUAU0126 | 29 |
+| FDYBA25AV1 | RZAC25G2V1 | 1/4 x 3/8 | 1/4 x 3/8 | 6.35 / 9.52 | Daikin PCDUAU0126 | 30 |
+| FDYBA35AV1 | RZAC35G2V1 | 1/4 x 3/8 | 1/4 x 3/8 | 6.35 / 9.52 | Daikin PCDUAU0126 | 30 |
+| FDYBA50AV1 | RZAC50G2V1 | 1/4 x 1/2 | 1/4 x 1/2 | 6.35 / 12.7 | Daikin PCDUAU0126 | 30 |
+| FDYBA60AV1 | RZAC60G2V1 | 1/4 x 1/2 | 1/4 x 1/2 | 6.35 / 12.7 | Daikin PCDUAU0126 | 30 |
+| PEAD-M50JAAD | SUZ-M50VAD2-A | 1/4 x 1/2 | 1/4 x 1/2 | 6.35 / 12.7 | Mitsubishi DUCTED_BRO_AUG_2026 | 26 |
+| PEAD-M71JAAD | SUZ-M71VAD2-A / PUZ-ZM71VHA2-A | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Mitsubishi DUCTED_BRO_AUG_2026 | 26 |
+| PEAD-M100JAAD | PUZ-M100VKA2 / PUZ-ZM100 | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Mitsubishi DUCTED_BRO_AUG_2026 | 26 |
+| PEAD-M125JAAD | PUZ-M125VKA2 / PUZ-ZM125 | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Mitsubishi DUCTED_BRO_AUG_2026 | 26 |
+| PEAD-M140JAAD | PUZ-M140VKA2 / PUZ-ZM140 | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Mitsubishi DUCTED_BRO_AUG_2026 | 26 |
+| PEA-M100GAA | PUZ-M / PUZ-ZM (any listed) | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Mitsubishi DUCTED_BRO_AUG_2026 | 28 |
+| PEA-M100HAA | PUZ-M / PUZ-ZM (any listed) | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Mitsubishi DUCTED_BRO_AUG_2026 | 29 |
+| PEA-M125GAA | PUZ-M / PUZ-ZM (any listed) | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Mitsubishi DUCTED_BRO_AUG_2026 | 28 |
+| PEA-M125HAA | PUZ-M / PUZ-ZM (any listed) | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Mitsubishi DUCTED_BRO_AUG_2026 | 29 |
+| PEA-M140GAA | PUZ-M / PUZ-ZM (any listed) | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Mitsubishi DUCTED_BRO_AUG_2026 | 28 |
+| PEA-M140HAA | PUZ-M / PUZ-ZM (any listed) | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Mitsubishi DUCTED_BRO_AUG_2026 | 30 |
+| PEA-M100GAA | PUZ-ZM100YKA3-A | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Mitsubishi DUCTED_BRO_AUG_2026 | 28 |
+| PEA-M140GAA | PUZ-ZM140YKA2-A | 3/8 x 5/8 | 3/8 x 5/8 | 9.52 / 15.88 | Mitsubishi DUCTED_BRO_AUG_2026 | 28 |
+| PEA-M180LAA | PUZ-ZM180YKA | 3/8 x 3/4 | 3/8 x 3/4 | 9.52 / 19.05 | Mitsubishi DUCTED_BRO_AUG_2026 | 31 |
+
+## Model names to know
+
+- The app's "PEA-M…YGAA / YHAA / YLAA" names are not Mitsubishi indoor codes. Mitsubishi lists PEA-M…GAA / HAA / LAA with a three-phase PUZ-ZM…YKA outdoor unit. Every outdoor unit listed for each indoor unit takes the same pipe, so the size holds.
+- Left unchecked because the code does not match the maker's: SEZ-M…DA3 (Mitsubishi lists SEZ-M…DA(L); its SEZ-M60 is 1/4 x 5/8, the app has 1/4 x 1/2), ARTG72LATU and ARTG90LATU (Fujitsu lists ARTC72/90LATU at 1/2 x 1), Actron CRV210T and CRV240T.
+- Not found in any maker document: Daikin underfloor FDYUA / FDYUAN, and Actron UltraSlim gas sizes model by model.
